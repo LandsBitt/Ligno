@@ -31,13 +31,19 @@ export interface BookMeta {
   tags: string[];
 }
 
+export type HighlightColor = 'default' | 'amarelo' | 'verde' | 'azul' | 'rosa';
+
 export interface Highlight {
   id: string;
   bookId: string;
   text: string;
   note: string;
-  color: string;
+  color: HighlightColor;
   section: number;
+  /** Character offsets within the section's text content — stable across
+   *  font/size changes (layout-independent). Optional for legacy records. */
+  startOffset?: number;
+  endOffset?: number;
   createdAt: number;
 }
 
@@ -77,10 +83,19 @@ export interface TocEntry {
   spineIndex: number | null;
 }
 
+export interface DictSense {
+  pos: string;
+  definition: string;
+}
+
 export interface DictResult {
   word: string;
   pos: string;
-  definition: string;
+  definition: string;      // primary sense (kept for compatibility)
+  senses?: DictSense[];    // all senses when available
+  synonyms?: string[];
+  source?: string;
+  offline?: boolean;
 }
 
 /** Progress patch persisted after reading. */

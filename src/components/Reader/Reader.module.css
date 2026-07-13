@@ -59,6 +59,41 @@
 .dictDef { margin: 10px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--page-fg-soft); }
 .dictActions { display: flex; gap: 8px; margin-top: 14px; }
 .dictActions button { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid var(--chrome-border); background: var(--card-bg); color: var(--page-fg); font-size: 12px; cursor: pointer; }
+.dictSenses { margin: 10px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 7px; }
+.dictSenses li { font-size: 13px; line-height: 1.55; color: var(--page-fg-soft); }
+.dictSyn { margin: 12px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--page-fg-soft); }
+.dictSyn strong { color: var(--page-fg); font-weight: 600; }
+
+/* highlight popover */
+.hlPop {
+  position: absolute; transform: translateX(-50%); z-index: 60; min-width: 200px;
+  background: var(--panel-bg); border: 1px solid var(--chrome-border); border-radius: 12px;
+  box-shadow: 0 12px 40px var(--shadow); padding: 12px; animation: slideUp .12s ease;
+}
+.hlSwatches { display: flex; gap: 8px; justify-content: center; }
+.hlDot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.hlDot.hlDotOn { border-color: var(--page-fg); }
+.hlNote { margin: 12px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--page-fg-soft); font-style: italic; }
+.hlPopActions { display: flex; gap: 6px; margin-top: 12px; }
+.hlPopActions button {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 7px; border-radius: 8px; border: 1px solid var(--chrome-border);
+  background: var(--card-bg); color: var(--page-fg); font-size: 12px; cursor: pointer;
+}
+.hlPopActions .hlDelete { color: #c0392b; }
+
+/* annotations drawer list */
+.notesList { padding: 6px 12px 24px; display: flex; flex-direction: column; gap: 4px; }
+.notesEmpty { padding: 24px 14px; font-size: 13px; line-height: 1.6; color: var(--page-fg-soft); text-align: center; }
+.noteItem {
+  display: flex; gap: 12px; width: 100%; padding: 12px; border-radius: 10px;
+  border: none; background: none; cursor: pointer; text-align: left;
+}
+.noteItem:hover { background: var(--card-bg); }
+.noteBar { width: 4px; border-radius: 3px; flex-shrink: 0; }
+.noteBody { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.noteText { font-size: 13.5px; line-height: 1.5; color: var(--page-fg); font-family: 'Literata', serif; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.noteNote { font-size: 12px; line-height: 1.5; color: var(--page-fg-soft); }
 
 .tocDrawer { position: absolute; top: 0; left: 0; bottom: 0; width: 340px; background: var(--panel-bg); border-right: 1px solid var(--chrome-border); z-index: 42; overflow-y: auto; box-shadow: 8px 0 40px var(--shadow); animation: slideRight .22s ease; }
 .tocHead { display: flex; align-items: center; justify-content: space-between; padding: 22px 24px 16px; }

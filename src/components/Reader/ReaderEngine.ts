@@ -9,16 +9,18 @@
    ============================================================ */
 
 import type { EpubBook } from '../../lib/epub/parser';
-import type { BookMeta, DictResult } from '../../types';
+import type { BookMeta, DictResult, Highlight, HighlightColor } from '../../types';
 import { library } from '../../lib/storage/providers';
 import { settingsStore } from '../../state/settingsStore';
 import { fontDef } from '../../lib/constants';
 import { lookup } from '../../lib/dictionary';
+import { rangeToOffsets, wrapOffsets, offsetsFromText, unwrap, recolor, type Anchor } from '../../lib/epub/anchor';
 
 const COL_GAP = 64;
 
 export interface SelectionState { x: number; y: number; text: string; }
 export interface DictState { x: number; y: number; result: DictResult; }
+export interface HlPopoverState { x: number; y: number; id: string; }
 
 export interface ReaderSnapshot {
   section: number;
@@ -31,6 +33,8 @@ export interface ReaderSnapshot {
   atEnd: boolean;
   selection: SelectionState | null;
   dict: DictState | null;
+  hlPopover: HlPopoverState | null;
+  hlVersion: number;     // bumps when the highlight set changes
 }
 
 export interface ReaderElements {
@@ -55,6 +59,9 @@ export class ReaderEngine {
   private unsubSettings?: () => void;
   private prevSettings: string;
 
+  private highlights: Highlight[] = [];
+  private selRange: Range | null = null;
+
   constructor(book: EpubBook, meta: BookMeta, els: ReaderElements) {
     this.book = book;
     this.meta = meta;
@@ -62,7 +69,7 @@ export class ReaderEngine {
     this.snap = {
       section: 0, page: 0, pageCount: 1, progress: 0,
       locLabel: '', timeLabel: '', chromeVisible: true, atEnd: false,
-      selection: null, dict: null,
+      selection: null, dict: null, hlPopover: null, hlVersion: 0,
     };
     this.prevSettings = this.settingsKey();
   }
@@ -79,6 +86,7 @@ export class ReaderEngine {
 
   /* ---- lifecycle ---- */
   async start(): Promise<void> {
+    this.highlights = await library.listHighlights(this.meta.id);
     this.bindEvents();
     this.unsubSettings = settingsStore.subscribe(() => this.onSettingsChange());
     this.applyMode();
@@ -108,6 +116,7 @@ export class ReaderEngine {
     const container = s.mode === 'paged' ? this.els.content : this.els.scrollColumn;
     container.innerHTML = html || '<p style="opacity:.6">(seção vazia)</p>';
     this.applyTypography();
+    this.paintHighlights(container, index);
 
     if (s.mode === 'paged') {
       await this.nextFrame();
@@ -270,38 +279,136 @@ export class ReaderEngine {
   }
   private modeFromKey(key: string): string { return key.split('|')[10]; }
 
+  /* ---- highlights ---- */
+  private currentRoot(): HTMLElement {
+    return settingsStore.get().mode === 'paged' ? this.els.content : this.els.scrollColumn;
+  }
+
+  /** Re-paint stored highlights for a section after its HTML is set. */
+  private paintHighlights(root: HTMLElement, section: number): void {
+    for (const h of this.highlights.filter((x) => x.section === section)) {
+      let { startOffset: start, endOffset: end } = h;
+      if (start == null || end == null) {
+        const o = offsetsFromText(root, h.text);
+        if (!o) continue;
+        start = o.start; end = o.end;
+      }
+      const anchor: Anchor = { id: h.id, start, end, color: h.color };
+      wrapOffsets(root, anchor);
+    }
+  }
+
+  private remeasureKeepingPage(): void {
+    if (settingsStore.get().mode !== 'paged') return;
+    this.measurePages();
+    this.applyPageTransform(false);
+  }
+
+  private async persistHighlight(note: string, color: HighlightColor): Promise<void> {
+    const range = this.selRange;
+    if (!range) return;
+    const root = this.currentRoot();
+    const { start, end } = rangeToOffsets(root, range);
+    const text = range.toString().trim();
+    if (!text || start >= end) return;
+    const hl: Highlight = {
+      id: 'h_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      bookId: this.meta.id, text, note, color,
+      section: this.snap.section, startOffset: start, endOffset: end, createdAt: Date.now(),
+    };
+    await library.saveHighlight(hl);
+    this.highlights.push(hl);
+    wrapOffsets(root, { id: hl.id, start, end, color });  // paint immediately
+    this.clearSelection();
+    this.remeasureKeepingPage();
+    this.set({ hlVersion: this.snap.hlVersion + 1 });
+  }
+
+  addHighlight(color: HighlightColor = 'default'): Promise<void> { return this.persistHighlight('', color); }
+  addNote(note: string, color: HighlightColor = 'default'): Promise<void> { return this.persistHighlight(note, color); }
+
+  async setHighlightColor(id: string, color: HighlightColor): Promise<void> {
+    const hl = this.highlights.find((h) => h.id === id);
+    if (!hl) return;
+    hl.color = color;
+    await library.saveHighlight(hl);
+    recolor(this.els.content, id, color);
+    recolor(this.els.scrollColumn, id, color);
+    this.set({ hlVersion: this.snap.hlVersion + 1, hlPopover: null });
+  }
+
+  async updateNote(id: string, note: string): Promise<void> {
+    const hl = this.highlights.find((h) => h.id === id);
+    if (!hl) return;
+    hl.note = note;
+    await library.saveHighlight(hl);
+    this.set({ hlVersion: this.snap.hlVersion + 1 });
+  }
+
+  async deleteHighlight(id: string): Promise<void> {
+    await library.deleteHighlight(id);
+    this.highlights = this.highlights.filter((h) => h.id !== id);
+    unwrap(this.els.content, id);
+    unwrap(this.els.scrollColumn, id);
+    this.remeasureKeepingPage();
+    this.set({ hlVersion: this.snap.hlVersion + 1, hlPopover: null });
+  }
+
+  async goToHighlight(hl: Highlight): Promise<void> {
+    this.set({ hlPopover: null });
+    await this.loadSection(hl.section, 0);
+    const s = settingsStore.get();
+    const root = this.currentRoot();
+    const mark = root.querySelector(`mark.ligno-hl[data-hl-id="${CSS.escape(hl.id)}"]`) as HTMLElement | null;
+    if (!mark) return;
+    if (s.mode === 'paged') {
+      const step = this.els.viewport.clientWidth + COL_GAP;
+      const markLeft = mark.getBoundingClientRect().left - this.els.viewport.getBoundingClientRect().left;
+      this.snap.page = Math.max(0, Math.min(Math.round(markLeft / step), this.snap.pageCount - 1));
+      this.applyPageTransform(false);
+    } else {
+      mark.scrollIntoView({ block: 'center' });
+    }
+  }
+
+  getHighlights(): Highlight[] {
+    return [...this.highlights].sort((a, b) =>
+      a.section - b.section || (a.startOffset ?? 0) - (b.startOffset ?? 0));
+  }
+  highlightById(id: string): Highlight | undefined { return this.highlights.find((h) => h.id === id); }
+  closeHlPopover(): void { this.set({ hlPopover: null }); }
+
   /* ---- selection + dictionary ---- */
   private onSelection = (): void => {
     const sel = window.getSelection();
     const txt = sel && sel.toString().trim();
-    if (txt && txt.length > 0 && txt.length < 400) {
+    if (txt && txt.length > 0 && txt.length < 400 && sel!.rangeCount) {
       try {
-        const r = sel!.getRangeAt(0).getBoundingClientRect();
+        const range = sel!.getRangeAt(0);
+        this.selRange = range.cloneRange();
+        const r = range.getBoundingClientRect();
         const host = this.els.readerEl.getBoundingClientRect();
-        this.set({ selection: { x: r.left + r.width / 2 - host.left, y: r.top - host.top, text: txt } });
+        this.set({ selection: { x: r.left + r.width / 2 - host.left, y: r.top - host.top, text: txt }, hlPopover: null });
       } catch { /* ignore */ }
     } else if (this.snap.selection) {
+      this.selRange = null;
       this.set({ selection: null });
     }
   };
 
-  private closeTransient(): void {
-    if (this.snap.selection || this.snap.dict) this.set({ selection: null, dict: null });
-  }
-  clearSelection(): void { window.getSelection()?.removeAllRanges(); this.set({ selection: null }); }
+  private onContentClick = (e: MouseEvent): void => {
+    const mark = (e.target as HTMLElement).closest?.('mark.ligno-hl') as HTMLElement | null;
+    if (!mark || !mark.dataset.hlId) { if (this.snap.hlPopover) this.set({ hlPopover: null }); return; }
+    const host = this.els.readerEl.getBoundingClientRect();
+    const r = mark.getBoundingClientRect();
+    this.set({ hlPopover: { x: r.left + r.width / 2 - host.left, y: r.bottom - host.top, id: mark.dataset.hlId } });
+  };
 
-  async addHighlight(): Promise<void> {
-    const text = this.snap.selection?.text;
-    if (!text) return;
-    await library.saveHighlight({ id: 'h_' + Date.now().toString(36), bookId: this.meta.id, text, note: '', color: 'default', section: this.snap.section, createdAt: Date.now() });
-    this.clearSelection();
+  private closeTransient(): void {
+    if (this.snap.selection || this.snap.dict || this.snap.hlPopover) this.set({ selection: null, dict: null, hlPopover: null });
   }
-  async addNote(note: string): Promise<void> {
-    const text = this.snap.selection?.text;
-    if (!text) return;
-    await library.saveHighlight({ id: 'h_' + Date.now().toString(36), bookId: this.meta.id, text, note, color: 'default', section: this.snap.section, createdAt: Date.now() });
-    this.clearSelection();
-  }
+  clearSelection(): void { window.getSelection()?.removeAllRanges(); this.selRange = null; this.set({ selection: null }); }
+
   async doLookup(): Promise<void> {
     const sel = this.snap.selection;
     if (!sel) return;
@@ -343,11 +450,15 @@ export class ReaderEngine {
     document.addEventListener('mouseup', this.onSelection);
     window.addEventListener('resize', this.onResize);
     this.els.scrollViewport.addEventListener('scroll', this.onScroll, { passive: true });
+    this.els.content.addEventListener('click', this.onContentClick);
+    this.els.scrollColumn.addEventListener('click', this.onContentClick);
   }
   private unbindEvents(): void {
     window.removeEventListener('keydown', this.onKey);
     document.removeEventListener('mouseup', this.onSelection);
     window.removeEventListener('resize', this.onResize);
     this.els.scrollViewport.removeEventListener('scroll', this.onScroll);
+    this.els.content.removeEventListener('click', this.onContentClick);
+    this.els.scrollColumn.removeEventListener('click', this.onContentClick);
   }
 }

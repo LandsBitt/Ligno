@@ -28,6 +28,16 @@ export const FONTS: FontDef[] = [
 
 export const SORTS: Record<string, string> = { recent:'Recentes', title:'Título', author:'Autor', progress:'Progresso' };
 
+/** Highlight colors. `swatch` is a solid preview color for the UI;
+ *  the actual mark background is defined in global.css by [data-color]. */
+export const HL_COLORS: { key: import('../types').HighlightColor; label: string; swatch: string }[] = [
+  { key: 'default', label: 'Padrão', swatch: '#E4C778' },
+  { key: 'amarelo', label: 'Amarelo', swatch: '#F3C950' },
+  { key: 'verde', label: 'Verde', swatch: '#78AF5F' },
+  { key: 'azul', label: 'Azul', swatch: '#5A96D2' },
+  { key: 'rosa', label: 'Rosa', swatch: '#DC78A0' },
+];
+
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'sepia', font: 'Literata', fontSize: 20, weight: 400,
   lineHeight: 1.65, paraGap: 1.0, letterSpace: 0, colWidth: 46,

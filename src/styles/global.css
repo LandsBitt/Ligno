@@ -71,6 +71,11 @@ input[type=range].ereader-range::-moz-range-thumb {
   background: var(--hl-color); color: inherit; border-radius: 2px; padding: 0 1px;
   -webkit-box-decoration-break: clone; box-decoration-break: clone; cursor: pointer;
 }
+/* Highlight colors (applied by [data-color]; default uses theme --hl-color) */
+.reader-content mark.ligno-hl[data-color="amarelo"] { background: rgba(243, 201, 80, 0.55); }
+.reader-content mark.ligno-hl[data-color="verde"]   { background: rgba(120, 175, 95, 0.45); }
+.reader-content mark.ligno-hl[data-color="azul"]    { background: rgba(90, 150, 210, 0.40); }
+.reader-content mark.ligno-hl[data-color="rosa"]    { background: rgba(220, 120, 160, 0.42); }
 .reader-content p { margin: 0 0 var(--para-gap, 1em); }
 .reader-content a { color: var(--accent); }
 

@@ -5,14 +5,15 @@ import { ReaderEngine, type ReaderSnapshot } from './ReaderEngine';
 import { EpubBook } from '../../lib/epub/parser';
 import { library } from '../../lib/storage/providers';
 import { useSettings, updateSettings } from '../../state/useSettings';
+import { HL_COLORS } from '../../lib/constants';
 import { showLoader, hideLoader, toast } from '../ui/feedback';
 import s from './Reader.module.css';
 
-type Overlay = 'none' | 'toc' | 'stats' | 'panel';
+type Overlay = 'none' | 'toc' | 'stats' | 'panel' | 'notes';
 
 const DEFAULT_SNAP: ReaderSnapshot = {
   section: 0, page: 0, pageCount: 1, progress: 0, locLabel: '', timeLabel: '',
-  chromeVisible: true, atEnd: false, selection: null, dict: null,
+  chromeVisible: true, atEnd: false, selection: null, dict: null, hlPopover: null, hlVersion: 0,
 };
 const NOOP_SUBSCRIBE = () => () => {};
 const GET_DEFAULT = () => DEFAULT_SNAP;
@@ -122,6 +123,7 @@ export function Reader({ bookId, onBack }: Props) {
         </button>
         <div className={s.spacer} />
         <div className={s.actions}>
+          <button className={s.iconBtn} data-testid="notes-btn" title="Anotações" onClick={() => toggle('notes')}><Icon name="bookmark" /></button>
           <button className={s.iconBtn} title="Estatísticas" onClick={() => toggle('stats')}><Icon name="stats" /></button>
           <button className={s.iconBtn} data-testid="mode-btn" title="Modo de leitura"
             onClick={() => updateSettings({ mode: settings.mode === 'paged' ? 'scroll' : 'paged' })}>
@@ -172,14 +174,88 @@ export function Reader({ bookId, onBack }: Props) {
           }}>
             <div className={s.dictHead}>
               <span className={s.dictWord}>{snap.dict.result.word}</span>
-              <span className={s.dictPos}>{snap.dict.result.pos}</span>
+              {snap.dict.result.pos && <span className={s.dictPos}>{snap.dict.result.pos}</span>}
             </div>
-            <p className={s.dictDef}>{snap.dict.result.definition}</p>
+            {snap.dict.result.senses && snap.dict.result.senses.length > 1 ? (
+              <ol className={s.dictSenses}>
+                {snap.dict.result.senses.map((se, i) => <li key={i}>{se.definition}</li>)}
+              </ol>
+            ) : (
+              <p className={s.dictDef}>{snap.dict.result.definition}</p>
+            )}
+            {snap.dict.result.synonyms && snap.dict.result.synonyms.length > 0 && (
+              <p className={s.dictSyn}><strong>Sinônimos:</strong> {snap.dict.result.synonyms.join(', ')}</p>
+            )}
             <div className={s.dictActions}>
               <button onClick={() => window.open('https://pt.wikipedia.org/wiki/' + encodeURIComponent(snap.dict!.result.word), '_blank')}>Wikipédia</button>
               <button onClick={() => window.open('https://translate.google.com/?sl=auto&tl=en&text=' + encodeURIComponent(snap.dict!.result.word), '_blank')}>Traduzir</button>
             </div>
           </div>
+        </>
+      )}
+
+      {/* highlight popover (click a mark) */}
+      {snap.hlPopover && engine && (() => {
+        const hl = engine.highlightById(snap.hlPopover.id);
+        if (!hl) return null;
+        return (
+          <>
+            <div className={s.overlay} style={{ zIndex: 58 }} onClick={() => engine.closeHlPopover()} />
+            <div className={s.hlPop} style={{
+              left: Math.max(120, Math.min(snap.hlPopover.x, (readerRef.current?.clientWidth ?? 1000) - 120)),
+              top: snap.hlPopover.y + 8,
+            }}>
+              <div className={s.hlSwatches}>
+                {HL_COLORS.map((c) => (
+                  <button key={c.key} title={c.label}
+                    className={`${s.hlDot}${hl.color === c.key ? ' ' + s.hlDotOn : ''}`}
+                    style={{ background: c.swatch }}
+                    onClick={() => engine.setHighlightColor(hl.id, c.key)} />
+                ))}
+              </div>
+              {hl.note && <p className={s.hlNote}>{hl.note}</p>}
+              <div className={s.hlPopActions}>
+                <button onClick={async () => { const n = prompt('Nota:', hl.note); if (n != null) await engine.updateNote(hl.id, n); engine.closeHlPopover(); }}>
+                  <Icon name="note" size={13} /> {hl.note ? 'Editar nota' : 'Nota'}
+                </button>
+                <button className={s.hlDelete} onClick={async () => { await engine.deleteHighlight(hl.id); toast('Destaque removido'); }}>
+                  <Icon name="trash" size={13} /> Remover
+                </button>
+              </div>
+            </div>
+          </>
+        );
+      })()}
+
+      {/* annotations drawer */}
+      {overlay === 'notes' && engine && (
+        <>
+          <div className={s.overlayDim} onClick={() => setOverlay('none')} />
+          <aside className={`${s.tocDrawer} ereader-scroll`}>
+            <div className={s.tocHead}>
+              <div>
+                <div className={s.kicker}>Anotações</div>
+                <div className={s.tocTitle}>{title}</div>
+              </div>
+              <button className={s.iconBtn} onClick={() => setOverlay('none')}><Icon name="close" /></button>
+            </div>
+            <div className={s.notesList}>
+              {engine.getHighlights().length === 0 ? (
+                <div className={s.notesEmpty}>Nenhuma anotação ainda. Selecione um trecho e toque em <strong>Destacar</strong> ou <strong>Nota</strong>.</div>
+              ) : engine.getHighlights().map((h) => {
+                const c = HL_COLORS.find((x) => x.key === h.color) ?? HL_COLORS[0];
+                return (
+                  <button key={h.id} data-testid="note-item" className={s.noteItem} onClick={() => { engine.goToHighlight(h); setOverlay('none'); }}>
+                    <span className={s.noteBar} style={{ background: c.swatch }} />
+                    <span className={s.noteBody}>
+                      <span className={s.noteText}>“{h.text}”</span>
+                      {h.note && <span className={s.noteNote}>{h.note}</span>}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
         </>
       )}
 
