@@ -117,7 +117,7 @@ export function Reader({ bookId, onBack }: Props) {
 
       {/* top chrome */}
       <header className={`${s.chromeTop}${chromeHidden ? ' ' + s.hidden : ''}`}>
-        <button className={s.btnText} onClick={onBack}><Icon name="back" size={17} /> Biblioteca</button>
+        <button className={s.btnText} onClick={onBack}><Icon name="back" size={17} /> <span className={s.btnTextLabel}>Biblioteca</span></button>
         <button className={s.btnTitle} data-testid="toc-btn" onClick={() => toggle('toc')}>
           <Icon name="menu" /> <span data-testid="reader-title">{title}</span>
         </button>

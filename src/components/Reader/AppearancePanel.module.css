@@ -45,3 +45,19 @@
 
 .brightRow { display: flex; align-items: center; gap: 14px; }
 .brightRow svg { opacity: .5; color: var(--page-fg-soft); flex-shrink: 0; }
+
+/* ============================================================
+   Responsive: mobile — full-width sheet, taller tap targets
+   ============================================================ */
+@media (max-width: 720px) {
+  .panel { width: min(368px, 100vw); }
+  .body { padding: 18px 18px calc(48px + env(safe-area-inset-bottom)); }
+  .head { padding: 18px 18px 12px; }
+  .themeGrid { gap: 8px; }
+  .fontItem { padding: 13px 14px; }
+  .segBtn { padding: 11px 6px; }
+}
+
+@media (max-width: 420px) {
+  .panel { width: 100vw; box-shadow: none; }
+}
