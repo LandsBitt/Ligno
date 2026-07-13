@@ -49,6 +49,8 @@ for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowRight'); await pag
 log('after 3x next:', await page.getByTestId('loc-label').textContent());
 
 // 6. Appearance panel: theme + font + size
+// move the mouse over the toolbar first (chrome auto-hides while reading)
+await page.mouse.move(1200, 32);
 await page.getByTestId('appearance-btn').click();
 await page.getByTestId('panel').waitFor({ timeout: 5000 });
 await page.locator('button:has-text("Escuro")').click();
@@ -63,6 +65,7 @@ await page.keyboard.press('Escape');
 await page.waitForTimeout(300);
 
 // 7. TOC jump to chapter 3
+await page.mouse.move(200, 32);
 await page.getByTestId('toc-btn').click();
 await page.getByTestId('toc-item').first().waitFor({ timeout: 5000 });
 log('toc items:', await page.getByTestId('toc-item').count());

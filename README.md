@@ -1,7 +1,7 @@
-# Leitor EPUB Premium
+# Ligno
 
 Leitor de EPUB para navegador — biblioteca pessoal, leitura offline, tipografia
-ajustável e temas. **React + TypeScript + Vite.**.
+ajustável e temas. **React + TypeScript + Vite.**
 
 ![stack](https://img.shields.io/badge/React-18-61dafb) ![ts](https://img.shields.io/badge/TypeScript-5-3178c6) ![vite](https://img.shields.io/badge/Vite-5-646cff)
 

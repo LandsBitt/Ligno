@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../ui/Icon';
+import { Logo } from '../ui/Logo';
 import { BookCard } from './BookCard';
 import { library } from '../../lib/storage/providers';
 import { SORTS } from '../../lib/constants';
@@ -77,8 +78,8 @@ export function Library({ onOpenBook }: Props) {
     >
       <header className={s.header} data-testid="lib-header">
         <div className={s.brand}>
-          <div className={s.brandMark}>A</div>
-          <span className={s.brandName}>Ateliê</span>
+          <Logo size={30} />
+          <span className={s.brandName}>Ligno</span>
         </div>
         <div className={s.searchWrap}>
           <Icon name="search" size={16} />
