@@ -1,0 +1,91 @@
+/* ============================================================
+   Global styles: reset, theme tokens, animations, and rules that must
+   stay un-hashed because they target injected EPUB HTML (.reader-content)
+   or shared utility classes. Component layout lives in *.module.css.
+   ============================================================ */
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { margin: 0; padding: 0; height: 100%; }
+
+body {
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background: var(--chrome-bg);
+  color: var(--chrome-fg);
+  overflow: hidden;
+}
+#root { position: relative; }
+
+::selection { background: rgba(199, 145, 74, 0.28); }
+
+button { font-family: inherit; }
+input { font-family: inherit; }
+
+/* ---- Theme variables (defaults = sépia; overwritten by applyTheme) ---- */
+:root {
+  --accent: oklch(0.66 0.11 62);
+  --page-bg: #F3E9D2; --page-fg: #4B3B28; --page-fg-soft: #927B5C; --page-track: rgba(75,59,40,.14);
+  --chrome-bg: #EEE1C4; --chrome-fg: #4B3B28; --chrome-fg-soft: #927B5C; --chrome-border: rgba(75,59,40,.15);
+  --panel-bg: #F6EEDA; --card-bg: #FBF5E6; --shadow: rgba(75,59,40,.14);
+  --track: rgba(75,59,40,.14); --hl-color: #E4C778;
+}
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slideUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes slideLeft { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes slideRight { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---- Range inputs (used across panel) ---- */
+input[type=range].ereader-range {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 3px; border-radius: 3px; background: var(--track); outline: none;
+}
+input[type=range].ereader-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--chrome-bg); border: 1.5px solid var(--accent); cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .12s;
+}
+input[type=range].ereader-range::-webkit-slider-thumb:hover { transform: scale(1.15); }
+input[type=range].ereader-range::-moz-range-thumb {
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--chrome-bg); border: 1.5px solid var(--accent); cursor: pointer;
+}
+
+/* ---- Scrollbars ---- */
+.ereader-scroll::-webkit-scrollbar { width: 9px; }
+.ereader-scroll::-webkit-scrollbar-thumb {
+  background: var(--chrome-border); border-radius: 9px; border: 2px solid transparent; background-clip: padding-box;
+}
+.ereader-scroll::-webkit-scrollbar-track { background: transparent; }
+
+/* ---- Injected EPUB content typography (must be global) ---- */
+.reader-content { color: var(--page-fg); }
+.reader-content .chapter-kicker {
+  font-size: 0.72em; letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--page-fg-soft); margin-bottom: 0.4em; font-family: 'IBM Plex Sans', sans-serif; font-weight: 500;
+}
+.reader-content h1, .reader-content h2, .reader-content h3 { line-height: 1.15; letter-spacing: -0.01em; }
+.reader-content img { max-width: 100%; height: auto; }
+.reader-content mark {
+  background: var(--hl-color); color: inherit; border-radius: 2px; padding: 0 1px;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; cursor: pointer;
+}
+.reader-content p { margin: 0 0 var(--para-gap, 1em); }
+.reader-content a { color: var(--accent); }
+
+/* ---- Loader ---- */
+.app-loader {
+  position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center;
+  flex-direction: column; gap: 16px; background: color-mix(in srgb, var(--chrome-bg) 82%, transparent);
+}
+.app-loader .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--chrome-border); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+.app-loader .msg { font-size: 13px; color: var(--chrome-fg-soft); }
+
+/* ---- Toast ---- */
+.toast-wrap { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 400; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.toast {
+  background: var(--card-bg); color: var(--chrome-fg); border: 1px solid var(--chrome-border);
+  border-radius: 10px; padding: 11px 18px; font-size: 13px; box-shadow: 0 8px 30px var(--shadow); animation: slideUp .2s ease;
+}
+.toast.error { border-color: #c0392b; }
