@@ -7,7 +7,12 @@ export type AlignKey = 'left' | 'justify';
 
 export interface BookLocation {
   section: number;
+  /** Layout-dependent page index — fallback for legacy records. */
   page: number;
+  /** Char offset of the first visible character within the section's text
+   *  content (see lib/epub/position.ts). Layout-independent; preferred
+   *  over `page` when restoring. */
+  offset?: number;
 }
 
 /** Lightweight metadata stored in the `books` object store. */
@@ -18,9 +23,13 @@ export interface BookMeta {
   language: string;
   publisher: string;
   imprint: string;
+  /** dc:identifier — used to detect duplicate imports. Absent on legacy records. */
+  identifier?: string;
   fileName: string;
   fileSize: number;
-  cover: string | null;      // data URL, or null when there's no embedded cover
+  /** Legacy inline cover (data URL). Books imported since DB v2 keep the
+   *  cover as a Blob in the `covers` store and leave this null. */
+  cover: string | null;
   hasCover: boolean;
   spineCount: number;
   addedAt: number;
@@ -81,6 +90,9 @@ export interface TocEntry {
   href: string;
   path: string;
   spineIndex: number | null;
+  /** Element id within the section (the `#fragment` of the href), when the
+   *  chapter starts mid-file. */
+  fragment: string | null;
 }
 
 export interface DictSense {
@@ -116,6 +128,8 @@ export interface StorageProvider {
   deleteBook(id: string): Promise<unknown>;
   saveFile(id: string, blob: Blob): Promise<unknown>;
   getFile(id: string): Promise<Blob | null>;
+  saveCover(id: string, blob: Blob): Promise<unknown>;
+  getCover(id: string): Promise<Blob | null>;
   saveProgress(id: string, patch: ProgressPatch): Promise<unknown>;
   listHighlights(bookId: string): Promise<Highlight[]>;
   saveHighlight(h: Highlight): Promise<unknown>;

@@ -168,15 +168,15 @@ export class EpubBook {
     }
     if (!this.toc.length) {
       this.toc = this.spine.map((it, i) => ({
-        label: `Seção ${i + 1}`, href: it.href, path: it.path, spineIndex: i,
+        label: `Seção ${i + 1}`, href: it.href, path: it.path, spineIndex: i, fragment: null,
       }));
     }
   }
 
-  private _addTocEntry(label: string, path: string): void {
+  private _addTocEntry(label: string, path: string, fragment: string | null): void {
     const clean = normalize(path.split('#')[0]);
     const spineIndex = this._pathToSpineIndex[clean];
-    this.toc.push({ label, href: path, path: clean, spineIndex: spineIndex ?? null });
+    this.toc.push({ label, href: path, path: clean, spineIndex: spineIndex ?? null, fragment });
   }
 
   private _parseNav(xml: string, navPath: string): void {
@@ -186,7 +186,7 @@ export class EpubBook {
     nav.querySelectorAll('a[href]').forEach((a) => {
       const label = (a.textContent || '').trim();
       const href = a.getAttribute('href');
-      if (label && href) this._addTocEntry(label, resolvePath(navPath, href));
+      if (label && href) this._addTocEntry(label, resolvePath(navPath, href), href.split('#')[1] || null);
     });
   }
 
@@ -197,7 +197,7 @@ export class EpubBook {
     list.forEach((np) => {
       const label = np.querySelector('navLabel > text')?.textContent?.trim();
       const src = np.querySelector('content')?.getAttribute('src');
-      if (label && src) this._addTocEntry(label, resolvePath(ncxPath, src));
+      if (label && src) this._addTocEntry(label, resolvePath(ncxPath, src), src.split('#')[1] || null);
     });
   }
 
@@ -210,7 +210,19 @@ export class EpubBook {
     const doc = new DOMParser().parseFromString(raw, 'application/xhtml+xml');
     const body = doc.querySelector('body') || doc.documentElement;
 
-    body.querySelectorAll('style, link[rel="stylesheet"]').forEach((n) => n.remove());
+    // Security: EPUB content is untrusted. <script> injected via innerHTML
+    // doesn't execute, but inline handlers (onclick/onerror), embedded
+    // browsing contexts and javascript: URLs would — strip them all.
+    body.querySelectorAll('script, iframe, object, embed, form, base, meta, style, link').forEach((n) => n.remove());
+    body.querySelectorAll('*').forEach((el) => {
+      for (const attr of Array.from(el.attributes)) {
+        const name = attr.name.toLowerCase();
+        if (name.startsWith('on')) el.removeAttribute(attr.name);
+        else if ((name === 'href' || name === 'src' || name === 'xlink:href' || name === 'formaction')
+          && /^\s*(javascript:|vbscript:|data:text\/html)/i.test(attr.value)) el.removeAttribute(attr.name);
+      }
+    });
+
     body.querySelectorAll('[style]').forEach((n) => n.removeAttribute('style'));
     body.querySelectorAll('[bgcolor], [color], [face]').forEach((n) => {
       n.removeAttribute('bgcolor'); n.removeAttribute('color'); n.removeAttribute('face');
@@ -232,10 +244,22 @@ export class EpubBook {
 
     body.querySelectorAll('a[href]').forEach((a) => {
       const href = a.getAttribute('href');
-      if (href && !/^[a-z]+:\/\//i.test(href) && !href.startsWith('#')) {
-        a.setAttribute('data-internal', resolvePath(item.path, href));
+      if (!href) return;
+      if (/^https?:\/\//i.test(href)) {
+        // External link: open in a new tab, never navigate the app away.
+        a.setAttribute('target', '_blank');
+        a.setAttribute('rel', 'noopener noreferrer');
+      } else if (href.startsWith('#')) {
+        // Same-file anchor (footnotes usually look like this).
+        a.setAttribute('data-internal', item.path + href);
         a.removeAttribute('href');
-        (a as HTMLElement).style.cursor = 'default';
+      } else if (!/^[a-z]+:/i.test(href)) {
+        // Link into another section — keep the #fragment for anchor jumps.
+        const frag = href.split('#')[1];
+        a.setAttribute('data-internal', resolvePath(item.path, href) + (frag ? '#' + frag : ''));
+        a.removeAttribute('href');
+      } else {
+        a.removeAttribute('href'); // other schemes (mailto:, file:, …): disarm
       }
     });
 
@@ -243,6 +267,61 @@ export class EpubBook {
   }
 
   get spineCount(): number { return this.spine.length; }
+
+  /** Spine index for a (normalized) content path, or null. */
+  spineIndexOf(path: string): number | null {
+    return this._pathToSpineIndex[normalize(path)] ?? null;
+  }
+
+  /** Plain text of the element with `id` inside the section at `path`
+   *  (used for footnote popups). */
+  async fragmentText(path: string, id: string): Promise<string | null> {
+    const raw = await this._text(normalize(path));
+    if (!raw) return null;
+    const doc = new DOMParser().parseFromString(raw, 'application/xhtml+xml');
+    const el = doc.querySelector(`[id="${CSS.escape(id)}"]`);
+    if (!el) return null;
+    return (el.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+
+  private _sectionTexts: (string | null)[] | null = null;
+  /** Plain text of a section, in the SAME coordinate system as the rendered
+   *  DOM's textContent (i.e. after the sanitizer removes script/style/etc),
+   *  so char offsets found here are valid for anchors and positioning. */
+  async sectionText(index: number): Promise<string> {
+    if (!this._sectionTexts) this._sectionTexts = new Array(this.spine.length).fill(null);
+    const cached = this._sectionTexts[index];
+    if (cached != null) return cached;
+    const item = this.spine[index];
+    const raw = item ? await this._text(item.path) : null;
+    let text = '';
+    if (raw) {
+      const doc = new DOMParser().parseFromString(raw, 'application/xhtml+xml');
+      const body = doc.querySelector('body') || doc.documentElement;
+      body.querySelectorAll('script, iframe, object, embed, form, base, meta, style, link').forEach((n) => n.remove());
+      text = body.textContent || '';
+    }
+    this._sectionTexts[index] = text;
+    return text;
+  }
+
+  private _sectionChars: number[] | null = null;
+  /** Approximate text length (chars) of every spine section — used to weight
+   *  progress by real content size instead of "1 section = 1 unit". Cached;
+   *  costs one decompression pass over the book. */
+  async sectionSizes(): Promise<number[]> {
+    if (this._sectionChars) return this._sectionChars;
+    this._sectionChars = await Promise.all(this.spine.map(async (it) => {
+      const raw = await this._text(it.path);
+      if (!raw) return 0;
+      return raw
+        .replace(/<(style|script)[\s\S]*?<\/\1>/gi, '')
+        .replace(/<[^>]*>/g, '')
+        .replace(/\s+/g, ' ')
+        .length;
+    }));
+    return this._sectionChars;
+  }
 
   close(): void {
     this._urls.forEach((u) => URL.revokeObjectURL(u));

@@ -11,18 +11,21 @@ export const THEMES: Record<ThemeKey, ThemeDef> = {
   amoled: { pageBg:'#000000', fg:'#C9C4BA', fgSoft:'#726E66', track:'rgba(255,255,255,.09)', chromeBg:'#050505', panelBg:'#111110', cardBg:'#16150F', border:'rgba(255,255,255,.09)', shadow:'rgba(0,0,0,.6)', hl:'#5A4C24', label:'Puro', chip:['#000000','#C9C4BA'] },
 };
 
+/* All webfonts are self-hosted (see styles/fonts.ts) and labeled by their
+   real names — no trademarked stand-ins. Keys are persisted in settings;
+   never rename a key (fontDef falls back to Literata for retired keys). */
 export const FONTS: FontDef[] = [
-  { key:'Publisher',  label:'Fonte do editor', stack:"'Literata',Georgia,serif" },
-  { key:'Ember',      label:'Amazon Ember',    stack:"'Public Sans',-apple-system,sans-serif" },
-  { key:'EmberBold',  label:'Amazon Ember Bold',stack:"'Public Sans',-apple-system,sans-serif", w:700 },
-  { key:'Literata',   label:'Bookerly',        stack:"'Literata',Georgia,serif" },
-  { key:'Baskerville',label:'Baskerville',     stack:"'Libre Baskerville',Georgia,serif" },
-  { key:'Caecilia',   label:'Caecilia',        stack:"'Bitter',Georgia,serif" },
-  { key:'CaeciliaC',  label:'Caecilia Condensed',stack:"'Bitter',Georgia,serif" },
+  { key:'Publisher',  label:'Fonte do editor', stack:"'Literata Variable',Georgia,serif" },
+  { key:'Ember',      label:'Public Sans',     stack:"'Public Sans Variable',-apple-system,sans-serif" },
+  { key:'Vollkorn',   label:'Vollkorn',        stack:"'Vollkorn Variable',Georgia,serif" },
+  { key:'Literata',   label:'Literata',        stack:"'Literata Variable',Georgia,serif" },
+  { key:'Baskerville',label:'Libre Baskerville',stack:"'Libre Baskerville',Georgia,serif" },
+  { key:'Caecilia',   label:'Bitter',          stack:"'Bitter Variable',Georgia,serif" },
+  { key:'Atkinson',   label:'Atkinson Hyperlegible',stack:"'Atkinson Hyperlegible',Helvetica,sans-serif" },
   { key:'Georgia',    label:'Georgia',         stack:"Georgia,'Times New Roman',serif" },
   { key:'Helvetica',  label:'Helvetica',       stack:"Helvetica,Arial,sans-serif" },
   { key:'Palatino',   label:'Palatino',        stack:"'Palatino Linotype',Palatino,Georgia,serif" },
-  { key:'Futura',     label:'Futura',          stack:"'Jost','Century Gothic',sans-serif" },
+  { key:'Futura',     label:'Jost',            stack:"'Jost Variable','Century Gothic',sans-serif" },
   { key:'Dyslexic',   label:'OpenDyslexic',    stack:"'OpenDyslexic','Comic Sans MS',sans-serif" },
 ];
 

@@ -20,6 +20,9 @@ export class LocalProvider implements StorageProvider {
   saveFile(id: string, blob: Blob) { return db.putFile(id, blob); }
   getFile(id: string) { return db.getFile(id); }
 
+  saveCover(id: string, blob: Blob) { return db.putCover(id, blob); }
+  getCover(id: string) { return db.getCover(id); }
+
   async saveProgress(id: string, patch: ProgressPatch) {
     const b = await db.getBook(id);
     if (!b) return;
@@ -60,6 +63,8 @@ class Library implements StorageProvider {
   deleteBook(id: string) { return this.active.deleteBook(id); }
   saveFile(id: string, blob: Blob) { return this.active.saveFile(id, blob); }
   getFile(id: string) { return this.active.getFile(id); }
+  saveCover(id: string, blob: Blob) { return this.active.saveCover(id, blob); }
+  getCover(id: string) { return this.active.getCover(id); }
   saveProgress(id: string, patch: ProgressPatch) { return this.active.saveProgress(id, patch); }
   listHighlights(bookId: string) { return this.active.listHighlights(bookId); }
   saveHighlight(h: Highlight) { return this.active.saveHighlight(h); }

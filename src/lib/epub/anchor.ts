@@ -24,8 +24,10 @@ export function rangeToOffsets(root: HTMLElement, range: Range): { start: number
 
 export interface Anchor { id: string; start: number; end: number; color: string; }
 
-/** Wrap [start,end) in <mark> elements (one per spanned text node). */
-export function wrapOffsets(root: HTMLElement, a: Anchor): boolean {
+/** Wrap [start,end) in <mark> elements (one per spanned text node).
+ *  `className` defaults to the highlight class; the in-book search uses
+ *  'ligno-find' for its transient flash marker. */
+export function wrapOffsets(root: HTMLElement, a: Anchor, className = 'ligno-hl'): boolean {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const segs: { node: Text; s: number; e: number }[] = [];
   let acc = 0;
@@ -46,7 +48,7 @@ export function wrapOffsets(root: HTMLElement, a: Anchor): boolean {
       r.setStart(seg.node, seg.s);
       r.setEnd(seg.node, seg.e);
       const mark = document.createElement('mark');
-      mark.className = 'ligno-hl';
+      mark.className = className;
       mark.dataset.hlId = a.id;
       if (a.color && a.color !== 'default') mark.dataset.color = a.color;
       r.surroundContents(mark);
@@ -65,7 +67,7 @@ export function offsetsFromText(root: HTMLElement, text: string): { start: numbe
 
 /** Remove all marks for a highlight id, merging text back. */
 export function unwrap(root: HTMLElement, id: string): void {
-  root.querySelectorAll(`mark.ligno-hl[data-hl-id="${cssEscape(id)}"]`).forEach((m) => {
+  root.querySelectorAll(`mark[data-hl-id="${cssEscape(id)}"]`).forEach((m) => {
     const parent = m.parentNode;
     if (!parent) return;
     while (m.firstChild) parent.insertBefore(m.firstChild, m);

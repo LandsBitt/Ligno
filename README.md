@@ -3,7 +3,7 @@
 Leitor de EPUB para navegador — biblioteca pessoal, leitura offline, tipografia
 ajustável e temas. **React + TypeScript + Vite.**
 
-![stack](https://img.shields.io/badge/React-18-61dafb) ![ts](https://img.shields.io/badge/TypeScript-5-3178c6) ![vite](https://img.shields.io/badge/Vite-5-646cff)
+![stack](https://img.shields.io/badge/React-18-61dafb) ![ts](https://img.shields.io/badge/TypeScript-5-3178c6) ![vite](https://img.shields.io/badge/Vite-7-646cff) ![pwa](https://img.shields.io/badge/PWA-offline-B67E3C)
 
 ## Rodando localmente
 
@@ -25,9 +25,24 @@ Deploy grátis: publique a pasta `dist/` em GitHub Pages, Netlify ou Vercel.
 ## Destaques técnicos
 
 - **Parsing real de EPUB no cliente** (`JSZip`): unzip, leitura de OPF/spine,
-  metadados, capa e sumário (EPUB3 `nav` ou EPUB2 `ncx`).
-- **Persistência offline** em IndexedDB — livros (blobs), progresso, destaques e
-  preferências sobrevivem a recarregar.
+  metadados, capa e sumário (EPUB3 `nav` ou EPUB2 `ncx`), com **sanitização**
+  do HTML (EPUB é conteúdo não confiável: handlers `on*`, iframes e URLs
+  `javascript:` são removidos).
+- **PWA instalável e 100% offline** — `vite-plugin-pwa` pré-cacheia o shell e
+  todas as fontes (self-hosted via `@fontsource`, zero CDN); IndexedDB guarda
+  livros (blobs), progresso, destaques e preferências.
+- **Posição de leitura à prova de layout** — a localização é salva como offset
+  de caractere (`lib/epub/position.ts`), então mudar fonte, janela, dispositivo
+  ou o modo paginado↔rolagem devolve você ao mesmo trecho.
+- **Notas de rodapé em popup** (padrão Kindle) e links internos navegáveis;
+  sumário respeita âncoras `#fragment` (capítulos no meio de um arquivo).
+- **Métricas reais** — progresso ponderado pelo tamanho de texto de cada seção
+  e tempo restante calculado com a velocidade de leitura medida do usuário.
+- **Busca no livro** (sem acento, com contexto) com salto direto ao trecho;
+  **swipe** com acompanhamento do dedo no touch; modais próprios e remoção
+  com "Desfazer" (nada de `prompt`/`confirm` nativos — funciona no Tauri).
+- **Robustez** — dedupe de import por `dc:identifier`, capas como Blob em
+  store próprio (IndexedDB v2) e Error Boundary com tela de recuperação.
 - **Motor de leitura imperativo** (`ReaderEngine`) para paginação por colunas
   CSS — mede o DOM (`scrollWidth`), aplica `translateX` e virada de página. É
   controlado por um componente React via `ref`, e publica um snapshot via
@@ -37,8 +52,12 @@ Deploy grátis: publique a pasta `dist/` em GitHub Pages, Netlify ou Vercel.
   trocar/somar backend (ex.: Google Drive) é implementar `StorageProvider`.
 - **Tipagem completa** (TypeScript estrito) e **CSS Modules** por componente,
   com um design system de variáveis de tema.
-- **Teste E2E** com Playwright exercitando importação → leitura → preferências →
-  persistência.
+- **Qualidade**: ESLint (flat config, ts + react-hooks), 17 testes unitários
+  Vitest (`test/unit/` — parser e anchoring), 5 suítes E2E Playwright — fluxo
+  completo (`test/e2e.mjs`), posição entre layouts (`e2e-position`), EPUB
+  malicioso (`e2e-sanitize`), notas/âncoras/progresso (`e2e-links`),
+  swipe/busca/modais/dedupe/undo (`e2e-ux`) — e **CI no GitHub Actions**
+  rodando tudo em cada push.
 
 ## Estrutura
 
@@ -88,7 +107,16 @@ src/
 ## Testes
 
 ```bash
+npm run lint            # ESLint
+npm run test:unit       # Vitest (parser + anchor)
+
 npm run build
-npm run preview &                 # http://localhost:8099
-BASE=http://localhost:8099 node test/e2e.mjs
+npm run preview &       # http://localhost:8099
+npm run test:e2e        # fluxo completo
+npm run test:position   # posição por offset entre layouts
+npm run test:sanitize   # EPUB malicioso
+npm run test:links      # notas de rodapé / âncoras / progresso
+npm run test:ux         # swipe / busca / modais / dedupe / undo
 ```
+
+O CI (`.github/workflows/ci.yml`) roda exatamente essa sequência em cada push.

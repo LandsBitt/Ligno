@@ -1,9 +1,10 @@
-/* IndexedDB wrapper. Stores: books, files (raw epub blobs), highlights, kv. */
+/* IndexedDB wrapper. Stores: books, files (raw epub blobs), covers (image
+   blobs — v2), highlights, kv. */
 
 import type { BookMeta, Highlight } from '../../types';
 
 const DB_NAME = 'leitor-epub';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let _dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -26,6 +27,11 @@ function openDB(): Promise<IDBDatabase> {
       }
       if (!database.objectStoreNames.contains('kv')) {
         database.createObjectStore('kv', { keyPath: 'key' });
+      }
+      // v2: covers live as Blobs in their own store. BookMeta.cover (data
+      // URL) remains only as the legacy path for books imported before v2.
+      if (!database.objectStoreNames.contains('covers')) {
+        database.createObjectStore('covers', { keyPath: 'id' });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -63,6 +69,7 @@ export const db = {
   async deleteBook(id: string) {
     await tx('books', 'readwrite', (s) => reqPromise(s.delete(id)));
     await tx('files', 'readwrite', (s) => reqPromise(s.delete(id)));
+    await tx('covers', 'readwrite', (s) => reqPromise(s.delete(id)));
     const hs = await this.highlightsFor(id);
     await Promise.all(hs.map((h) => tx('highlights', 'readwrite', (s) => reqPromise(s.delete(h.id)))));
   },
@@ -70,6 +77,12 @@ export const db = {
   putFile(id: string, blob: Blob) { return tx('files', 'readwrite', (s) => reqPromise(s.put({ id, blob } as FileRec))); },
   async getFile(id: string): Promise<Blob | null> {
     const rec = await tx('files', 'readonly', (s) => reqPromise<FileRec | undefined>(s.get(id)));
+    return rec ? rec.blob : null;
+  },
+
+  putCover(id: string, blob: Blob) { return tx('covers', 'readwrite', (s) => reqPromise(s.put({ id, blob } as FileRec))); },
+  async getCover(id: string): Promise<Blob | null> {
+    const rec = await tx('covers', 'readonly', (s) => reqPromise<FileRec | undefined>(s.get(id)));
     return rec ? rec.blob : null;
   },
 

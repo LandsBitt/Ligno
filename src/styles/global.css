@@ -26,6 +26,7 @@ input { font-family: inherit; }
 /* ---- Theme variables (defaults = sépia; overwritten by applyTheme) ---- */
 :root {
   --accent: oklch(0.66 0.11 62);
+  --font-serif: 'Literata Variable', Georgia, serif;
   --page-bg: #F3E9D2; --page-fg: #4B3B28; --page-fg-soft: #927B5C; --page-track: rgba(75,59,40,.14);
   --chrome-bg: #EEE1C4; --chrome-fg: #4B3B28; --chrome-fg-soft: #927B5C; --chrome-border: rgba(75,59,40,.15);
   --panel-bg: #F6EEDA; --card-bg: #FBF5E6; --shadow: rgba(75,59,40,.14);
@@ -78,8 +79,17 @@ input[type=range].ereader-range::-moz-range-thumb {
 .reader-content mark.ligno-hl[data-color="verde"]   { background: rgba(120, 175, 95, 0.45); }
 .reader-content mark.ligno-hl[data-color="azul"]    { background: rgba(90, 150, 210, 0.40); }
 .reader-content mark.ligno-hl[data-color="rosa"]    { background: rgba(220, 120, 160, 0.42); }
+.reader-content mark.ligno-find {
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
+  border-radius: 3px; color: inherit; animation: fadeIn .2s ease;
+}
 .reader-content p { margin: 0 0 var(--para-gap, 1em); }
 .reader-content a { color: var(--accent); }
+.reader-content a[data-internal] {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
 
 /* ---- Loader ---- */
 .app-loader {
@@ -96,6 +106,50 @@ input[type=range].ereader-range::-moz-range-thumb {
   border-radius: 10px; padding: 11px 18px; font-size: 13px; box-shadow: 0 8px 30px var(--shadow); animation: slideUp .2s ease;
 }
 .toast.error { border-color: #c0392b; }
+.toast { display: flex; align-items: center; gap: 14px; }
+.toast-action {
+  border: none; background: none; cursor: pointer; padding: 0;
+  color: var(--accent); font-size: 13px; font-weight: 600; font-family: inherit;
+  white-space: nowrap;
+}
+.toast-action:hover { text-decoration: underline; }
+
+/* ---- Modal (replaces prompt/confirm) ---- */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 500; display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--chrome-bg) 55%, transparent); backdrop-filter: blur(2px);
+  animation: fadeIn .12s ease;
+}
+.modal-card {
+  width: min(92vw, 400px); background: var(--panel-bg); border: 1px solid var(--chrome-border);
+  border-radius: 14px; padding: 20px; box-shadow: 0 18px 60px var(--shadow); animation: slideUp .16s ease;
+}
+.modal-title { font-size: 15px; font-weight: 600; color: var(--chrome-fg); margin-bottom: 12px; font-family: var(--font-serif); }
+.modal-input {
+  width: 100%; resize: vertical; min-height: 84px; padding: 10px 12px; border-radius: 9px;
+  border: 1px solid var(--chrome-border); background: var(--card-bg); color: var(--chrome-fg);
+  font-family: inherit; font-size: 13.5px; line-height: 1.5; outline: none;
+}
+.modal-input:focus { border-color: var(--accent); }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.modal-btn {
+  border: 1px solid var(--chrome-border); background: none; color: var(--chrome-fg);
+  border-radius: 9px; padding: 8px 16px; font-size: 13px; font-family: inherit; cursor: pointer;
+}
+.modal-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.modal-btn:hover { filter: brightness(1.06); }
+
+/* ---- Crash screen (Error Boundary) ---- */
+.crash {
+  height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; padding: 24px; text-align: center; background: var(--chrome-bg); color: var(--chrome-fg);
+}
+.crash h1 { font-family: var(--font-serif); font-size: 22px; margin: 0; }
+.crash p { color: var(--chrome-fg-soft); font-size: 13.5px; max-width: 440px; margin: 0; overflow-wrap: anywhere; }
+.crash button {
+  margin-top: 8px; border: none; border-radius: 9px; padding: 10px 22px; cursor: pointer;
+  background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; font-family: inherit;
+}
 
 /* ---- Mobile: keep toasts within the viewport ---- */
 @media (max-width: 560px) {

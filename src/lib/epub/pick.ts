@@ -8,10 +8,11 @@ export async function runImport(files: FileList | File[]): Promise<BookMeta[]> {
   if (!list.length) { toast('Selecione arquivos .epub', 'error'); return []; }
 
   showLoader(list.length > 1 ? `Importando ${list.length} livros…` : 'Importando livro…');
-  const { added, errors } = await importFiles(list);
+  const { added, skipped, errors } = await importFiles(list);
   hideLoader();
 
   errors.forEach((e) => toast(`Falha ao importar "${e.name}": ${e.message}`, 'error'));
+  skipped.forEach((s) => toast(`"${s.title}" já está na biblioteca`));
   if (added.length) toast(added.length === 1 ? 'Livro importado' : `${added.length} livros importados`);
   return added;
 }

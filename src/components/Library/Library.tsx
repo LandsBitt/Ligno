@@ -21,16 +21,20 @@ interface Props {
 }
 
 export function Library({ onOpenBook }: Props) {
-  const [books, setBooks] = useState<BookMeta[]>([]);
+  const [allBooks, setAllBooks] = useState<BookMeta[]>([]);
   const [query, setQuery] = useState('');
   const [sortKey, setSortKey] = useState('recent');
   const [collection, setCollection] = useState('all');
   const [sortOpen, setSortOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const dragDepth = useRef(0);
+  /** Books hidden while their undo-delete toast is alive. */
+  const [pendingDelete, setPendingDelete] = useState<ReadonlySet<string>>(new Set());
 
-  const refresh = useCallback(async () => { setBooks(await library.listBooks()); }, []);
+  const refresh = useCallback(async () => { setAllBooks(await library.listBooks()); }, []);
   useEffect(() => { refresh(); }, [refresh]);
+
+  const books = useMemo(() => allBooks.filter((b) => !pendingDelete.has(b.id)), [allBooks, pendingDelete]);
 
   const counts = useMemo(() => ({
     all: books.length,
@@ -53,11 +57,22 @@ export function Library({ onOpenBook }: Props) {
     return list;
   }, [books, query, collection, sortKey]);
 
-  const removeBook = useCallback(async (b: BookMeta) => {
-    if (!confirm(`Remover "${b.title}" da biblioteca?`)) return;
-    await library.deleteBook(b.id);
-    toast('Livro removido');
-    refresh();
+  // Undo-style delete: hide immediately, only actually delete when the
+  // toast expires without "Desfazer" being clicked.
+  const removeBook = useCallback((b: BookMeta) => {
+    setPendingDelete((prev) => new Set(prev).add(b.id));
+    const unhide = () => setPendingDelete((prev) => {
+      const next = new Set(prev); next.delete(b.id); return next;
+    });
+    toast(`"${b.title}" removido`, '', {
+      ms: 5000,
+      action: { label: 'Desfazer', onClick: unhide },
+      onExpire: async () => {
+        await library.deleteBook(b.id);
+        unhide();
+        refresh();
+      },
+    });
   }, [refresh]);
 
   // drag & drop

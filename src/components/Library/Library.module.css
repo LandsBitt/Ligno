@@ -9,7 +9,7 @@
 .brandMark {
   width: 30px; height: 30px; border-radius: 8px; background: var(--accent);
   display: flex; align-items: center; justify-content: center;
-  color: #fff; font-weight: 600; font-size: 15px; font-family: 'Literata', serif;
+  color: #fff; font-weight: 600; font-size: 15px; font-family: var(--font-serif);
 }
 .brandName { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
 
@@ -63,7 +63,7 @@
 
 .main { flex: 1; padding: 32px 40px 60px; overflow-y: auto; }
 .mainHead { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 26px; }
-.mainHead h1 { margin: 0; font-size: 23px; font-weight: 600; letter-spacing: -0.02em; font-family: 'Literata', serif; }
+.mainHead h1 { margin: 0; font-size: 23px; font-weight: 600; letter-spacing: -0.02em; font-family: var(--font-serif); }
 .mainHead p { margin: 6px 0 0; font-size: 13px; color: var(--chrome-fg-soft); }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 36px 30px; }
@@ -78,7 +78,7 @@
 .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .coverGen { position: absolute; inset: 0; padding: 18px 16px; display: flex; flex-direction: column; justify-content: space-between; }
 .imprint { font-size: 9px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; opacity: .62; }
-.gtitle { font-family: 'Literata', serif; font-size: 19px; font-weight: 600; line-height: 1.16; letter-spacing: -0.01em; }
+.gtitle { font-family: var(--font-serif); font-size: 19px; font-weight: 600; line-height: 1.16; letter-spacing: -0.01em; }
 .rule { width: 22px; height: 2px; background: currentColor; opacity: .4; margin: 14px 0; }
 .gauthor { font-size: 11px; letter-spacing: 0.03em; opacity: .75; }
 .progressBar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(0,0,0,.18); }
@@ -106,7 +106,7 @@
   width: 64px; height: 64px; border-radius: 16px; background: var(--card-bg);
   display: flex; align-items: center; justify-content: center; margin-bottom: 22px; box-shadow: 0 4px 16px var(--shadow);
 }
-.empty h2 { margin: 0 0 8px; font-size: 19px; font-weight: 600; font-family: 'Literata', serif; }
+.empty h2 { margin: 0 0 8px; font-size: 19px; font-weight: 600; font-family: var(--font-serif); }
 .empty p { margin: 0 0 24px; font-size: 14px; color: var(--chrome-fg-soft); max-width: 380px; line-height: 1.55; }
 .emptyActions { display: flex; gap: 12px; }
 .emptyActions .primary { padding: 11px 20px; border-radius: 11px; border: none; background: var(--accent); color: #fff; font-size: 13.5px; font-weight: 500; cursor: pointer; }

@@ -20,7 +20,7 @@
 .iconBtn:hover { background: var(--card-bg); }
 .iconBtn.wide { width: 40px; color: var(--page-fg); }
 .iconBtn.active { color: #fff; background: var(--accent); }
-.aa { font-family: 'Literata', serif; font-size: 17px; font-weight: 600; line-height: 1; }
+.aa { font-family: var(--font-serif); font-size: 17px; font-weight: 600; line-height: 1; }
 .spacer { flex: 1; }
 .actions { display: flex; align-items: center; gap: 4px; }
 
@@ -54,7 +54,7 @@
 
 .dict { position: absolute; transform: translateX(-50%); width: min(300px, calc(100vw - 28px)); background: var(--panel-bg); border: 1px solid var(--chrome-border); border-radius: 14px; box-shadow: 0 14px 44px var(--shadow); z-index: 60; padding: 18px; animation: slideUp .15s ease; }
 .dictHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.dictWord { font-family: 'Literata', serif; font-size: 19px; font-weight: 600; color: var(--page-fg); }
+.dictWord { font-family: var(--font-serif); font-size: 19px; font-weight: 600; color: var(--page-fg); }
 .dictPos { font-size: 11px; color: var(--page-fg-soft); font-style: italic; }
 .dictDef { margin: 10px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--page-fg-soft); }
 .dictActions { display: flex; gap: 8px; margin-top: 14px; }
@@ -92,15 +92,15 @@
 .noteItem:hover { background: var(--card-bg); }
 .noteBar { width: 4px; border-radius: 3px; flex-shrink: 0; }
 .noteBody { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.noteText { font-size: 13.5px; line-height: 1.5; color: var(--page-fg); font-family: 'Literata', serif; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.noteText { font-size: 13.5px; line-height: 1.5; color: var(--page-fg); font-family: var(--font-serif); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .noteNote { font-size: 12px; line-height: 1.5; color: var(--page-fg-soft); }
 
 .tocDrawer { position: absolute; top: 0; left: 0; bottom: 0; width: min(340px, 86vw); background: var(--panel-bg); border-right: 1px solid var(--chrome-border); z-index: 42; overflow-y: auto; box-shadow: 8px 0 40px var(--shadow); animation: slideRight .22s ease; }
 .tocHead { display: flex; align-items: center; justify-content: space-between; padding: 22px 24px 16px; }
 .kicker { font-size: 11px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--page-fg-soft); }
-.tocTitle { font-size: 16px; font-weight: 600; margin-top: 5px; font-family: 'Literata', serif; color: var(--page-fg); }
+.tocTitle { font-size: 16px; font-weight: 600; margin-top: 5px; font-family: var(--font-serif); color: var(--page-fg); }
 .tocList { padding: 6px 12px 24px; }
-.tocItem { display: flex; align-items: center; gap: 14px; width: 100%; padding: 11px 12px; border-radius: 9px; border: none; background: none; color: var(--page-fg); font-size: 14px; font-family: 'Literata', serif; cursor: pointer; text-align: left; }
+.tocItem { display: flex; align-items: center; gap: 14px; width: 100%; padding: 11px 12px; border-radius: 9px; border: none; background: none; color: var(--page-fg); font-size: 14px; font-family: var(--font-serif); cursor: pointer; text-align: left; }
 .tocItem:hover, .tocItem.active { background: var(--card-bg); }
 .tocItem .num { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--page-fg-soft); font-family: 'IBM Plex Sans', sans-serif; width: 22px; flex-shrink: 0; }
 .tocItem.active .num { color: var(--accent); }
@@ -108,7 +108,7 @@
 
 .statsCard { position: absolute; top: 62px; right: 22px; width: min(320px, calc(100vw - 28px)); background: var(--panel-bg); border: 1px solid var(--chrome-border); border-radius: 16px; padding: 22px; z-index: 46; box-shadow: 0 16px 50px var(--shadow); animation: slideUp .18s ease; }
 .statsGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 24px; }
-.statsGrid .value { font-family: 'Literata', serif; font-size: 26px; font-weight: 600; color: var(--page-fg); line-height: 1; }
+.statsGrid .value { font-family: var(--font-serif); font-size: 26px; font-weight: 600; color: var(--page-fg); line-height: 1; }
 .statsGrid .label { font-size: 12px; color: var(--page-fg-soft); margin-top: 6px; }
 .statsDivider { height: 1px; background: var(--chrome-border); margin: 20px 0; }
 .statsStreak { font-size: 12.5px; color: var(--page-fg-soft); line-height: 1.6; }
@@ -147,4 +147,23 @@
 @media (max-width: 420px) {
   .tocDrawer { width: 92vw; }
   .selToolbar button { padding: 8px 10px; font-size: 12px; }
+}
+
+/* ---- in-book search ---- */
+.searchBox {
+  display: flex; align-items: center; gap: 9px;
+  margin: 4px 18px 10px; padding: 9px 12px;
+  border: 1px solid var(--chrome-border); border-radius: 10px; background: var(--card-bg);
+  color: var(--page-fg-soft);
+}
+.searchBox input {
+  flex: 1; border: none; background: none; outline: none;
+  color: var(--page-fg); font-size: 13.5px; font-family: inherit;
+}
+.searchCount {
+  padding: 2px 18px 8px; font-size: 11.5px; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--page-fg-soft);
+}
+.searchHit {
+  color: var(--accent); font-weight: 700;
 }

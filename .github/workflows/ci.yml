@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main, development]
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Testes unitários (parser/anchor)
+        run: npm run test:unit
+
+      - name: Build (typecheck + Vite + PWA)
+        run: npm run build
+
+      - name: Instalar Chromium (Playwright)
+        run: npx playwright install --with-deps chromium
+
+      - name: Testes E2E
+        run: |
+          npm run preview &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8099 > /dev/null && break
+            sleep 1
+          done
+          export BASE=http://localhost:8099
+          npm run test:e2e
+          npm run test:position
+          npm run test:sanitize
+          npm run test:links
+          npm run test:ux
