@@ -35,7 +35,10 @@ export interface BookMeta {
   addedAt: number;
   updatedAt: number;
   status: BookStatus;
-  progress: number;          // 0..1 across the whole book
+  progress: number;          // 0..1 — CURRENT position (follows the reader back)
+  /** 0..1 — furthest point ever read; never decreases. Drives the library's
+   *  "% lido" and the finished status, so rereading doesn't erase progress. */
+  furthest?: number;
   location: BookLocation;
   tags: string[];
 }
@@ -113,6 +116,7 @@ export interface DictResult {
 /** Progress patch persisted after reading. */
 export interface ProgressPatch {
   progress: number;
+  furthest: number;
   status: BookStatus;
   location: BookLocation;
 }

@@ -118,7 +118,26 @@ await page.waitForTimeout(600);
 const pct = Number((await page.getByTestId('prog-pct').textContent()).replace('%', ''));
 console.log('progress at cap2b:', pct + '%', '| time label present:', /restantes/.test(await page.locator('footer').textContent()));
 
-const ok = notePopupOk && stillSection1 && noteVisible === 'visible' && pageNum > 1 && anchorVisible && pct > 30 && pct < 95;
+// 5. Furthest progress: READ (page turns) past cap2b — jumps alone must not
+//    advance furthest — then jump BACK to chapter 1; the library must keep
+//    showing how far we actually read, not the reread position.
+await page.keyboard.press('ArrowRight');
+await page.waitForTimeout(450);
+await page.keyboard.press('ArrowRight');
+await page.waitForTimeout(900);            // debounced save
+await page.mouse.move(200, 32);
+await page.getByTestId('toc-btn').click();
+await page.getByTestId('toc-item').first().waitFor({ timeout: 5000 });
+await page.getByTestId('toc-item').first().click();   // Capítulo 1 (start)
+await page.waitForTimeout(800);                        // debounced save
+await page.locator('button:has-text("Biblioteca")').click();
+await page.getByTestId('book-status').first().waitFor({ timeout: 8000 });
+const statusTxt = await page.getByTestId('book-status').first().textContent();
+const libPct = Number((statusTxt.match(/(\d+)%/) || [])[1] || 0);
+const furthestOk = /Concluído/.test(statusTxt) || libPct >= pct - 3;
+console.log(`furthest kept after rereading: "${statusTxt}" (>= ${pct - 3}% ou Concluído): ${furthestOk}`);
+
+const ok = notePopupOk && stillSection1 && noteVisible === 'visible' && pageNum > 1 && anchorVisible && pct > 30 && pct < 95 && furthestOk;
 console.log('\nERRORS:', errors.length);
 errors.forEach((e) => console.log('  ' + e));
 console.log(ok ? 'LINKS/NOTES/ANCHORS: OK' : 'LINKS/NOTES/ANCHORS: FAIL');

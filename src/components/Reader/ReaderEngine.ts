@@ -99,6 +99,12 @@ export class ReaderEngine {
   private speedTimer?: number;
   private lastMark?: { chars: number; time: number };
 
+  /* Furthest-progress bookkeeping: only actual READING gestures (page turn,
+   * scroll) may advance `furthest` — TOC/footnote/search jumps must not mark
+   * pages as read. */
+  private fromReadingGesture = false;
+  private ignoreScrollUntil = 0;   // programmatic scrolls also fire onScroll
+
   /* Touch swipe (paged mode) + touch selection */
   private touchStartPt?: { x: number; y: number; t: number; id: number };
   private touchDragging = false;
@@ -171,6 +177,7 @@ export class ReaderEngine {
     container.innerHTML = html || '<p style="opacity:.6">(seção vazia)</p>';
     this.applyTypography();
     this.paintHighlights(container, index);
+    await this.settleImages(container);
 
     if (s.mode === 'paged') {
       await this.nextFrame();
@@ -182,6 +189,7 @@ export class ReaderEngine {
       this.snap.page = Math.max(0, Math.min(page, this.snap.pageCount - 1));
       this.applyPageTransform(false);
     } else {
+      this.ignoreScrollUntil = performance.now() + 350;
       this.els.scrollViewport.scrollTop = typeof target === 'object'
         ? yOfOffset(container, target.offset)
         : target === 'last' ? this.els.scrollViewport.scrollHeight
@@ -195,6 +203,18 @@ export class ReaderEngine {
 
   private nextFrame(): Promise<void> {
     return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+  }
+
+  /** Images load after innerHTML and change scrollWidth — measuring before
+   *  they have dimensions breaks pageCount in illustrated books. They're
+   *  local blob: URLs (fast), but never block a page turn on a broken one. */
+  private async settleImages(root: HTMLElement): Promise<void> {
+    const pending = Array.from(root.querySelectorAll('img')).filter((img) => !img.complete);
+    if (!pending.length) return;
+    await Promise.race([
+      Promise.all(pending.map((img) => img.decode().catch(() => { /* broken image: keep going */ }))),
+      new Promise((r) => setTimeout(r, 800)),
+    ]);
   }
 
   /* ---- typography ---- */
@@ -253,6 +273,7 @@ export class ReaderEngine {
 
   /* ---- navigation ---- */
   async nextPage(): Promise<void> {
+    this.fromReadingGesture = true;
     this.closeTransient();
     const s = settingsStore.get();
     if (s.mode === 'scroll') {
@@ -268,6 +289,7 @@ export class ReaderEngine {
   }
 
   async prevPage(): Promise<void> {
+    this.fromReadingGesture = true;
     this.closeTransient();
     const s = settingsStore.get();
     if (s.mode === 'scroll') {
@@ -361,13 +383,19 @@ export class ReaderEngine {
   private saveProgress(frac: number): void {
     clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => {
+      const bump = this.fromReadingGesture;
+      this.fromReadingGesture = false;
       this.curOffset = this.firstVisibleOffset() ?? this.curOffset;
-      const status = frac >= 0.999 ? 'finished' : 'reading';
+      // `furthest` never goes backwards (rereading must not erase progress)
+      // and only advances by reading gestures (jumps don't mark pages read).
+      const prevFurthest = this.meta.furthest ?? this.meta.progress ?? 0;
+      const furthest = bump ? Math.max(prevFurthest, frac) : prevFurthest;
+      const status = furthest >= 0.999 ? 'finished' : 'reading';
       library.saveProgress(this.meta.id, {
-        progress: frac, status,
+        progress: frac, furthest, status,
         location: { section: this.snap.section, page: this.snap.page, offset: this.curOffset },
       });
-      this.meta.progress = frac; this.meta.status = status;
+      this.meta.progress = frac; this.meta.furthest = furthest; this.meta.status = status;
     }, 400);
   }
 
@@ -421,6 +449,7 @@ export class ReaderEngine {
       this.snap.page = Math.max(0, Math.min(page, this.snap.pageCount - 1));
       this.applyPageTransform(false);
     } else if (offset != null) {
+      this.ignoreScrollUntil = performance.now() + 350;
       this.els.scrollViewport.scrollTop = yOfOffset(root, offset);
     }
     if (offset != null) this.curOffset = offset;
@@ -516,6 +545,7 @@ export class ReaderEngine {
       this.snap.page = Math.max(0, Math.min(Math.round(markLeft / step), this.snap.pageCount - 1));
       this.applyPageTransform(false);
     } else {
+      this.ignoreScrollUntil = performance.now() + 350;
       mark.scrollIntoView({ block: 'center' });
     }
   }
@@ -749,7 +779,10 @@ export class ReaderEngine {
     clearTimeout(this.reflowTimer);
     this.reflowTimer = window.setTimeout(() => this.reanchor(this.curOffset), 150);
   };
-  private onScroll = (): void => this.updateProgress();
+  private onScroll = (): void => {
+    if (performance.now() > this.ignoreScrollUntil) this.fromReadingGesture = true;
+    this.updateProgress();
+  };
 
   private bindEvents(): void {
     window.addEventListener('keydown', this.onKey);

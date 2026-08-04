@@ -1,122 +1,234 @@
+<div align="center">
+
+<img src="public/favicon.svg" width="72" alt="Ligno" />
+
 # Ligno
 
-Leitor de EPUB para navegador — biblioteca pessoal, leitura offline, tipografia
-ajustável e temas. **React + TypeScript + Vite.**
+**Leitor de EPUB que roda inteiro no navegador.** Sem servidor, sem upload,
+sem conta — a biblioteca vive no seu dispositivo e funciona offline.
 
-![stack](https://img.shields.io/badge/React-18-61dafb) ![ts](https://img.shields.io/badge/TypeScript-5-3178c6) ![vite](https://img.shields.io/badge/Vite-7-646cff) ![pwa](https://img.shields.io/badge/PWA-offline-B67E3C)
+[**▶ Demo ao vivo**](https://lignoreader.netlify.app/) &nbsp;·&nbsp;
+[Destaques técnicos](#destaques-técnicos) &nbsp;·&nbsp;
+[Arquitetura](#arquitetura) &nbsp;·&nbsp;
+[Testes](#testes-e-ci)
+
+[![CI](https://github.com/LandsBitt/Ligno/actions/workflows/ci.yml/badge.svg)](https://github.com/LandsBitt/Ligno/actions/workflows/ci.yml)
+![React 18](https://img.shields.io/badge/React-18-61dafb?logo=react&logoColor=white)
+![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
+![Vite 7](https://img.shields.io/badge/Vite-7-646cff?logo=vite&logoColor=white)
+![PWA offline](https://img.shields.io/badge/PWA-offline-B67E3C)
+![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)
+![runtime deps](https://img.shields.io/badge/runtime-react%20%2B%20jszip-success)
+
+<img src="docs/screenshot-library.png" width="49%" alt="Biblioteca" />
+<img src="docs/screenshot-reader-dark.png" width="49%" alt="Leitor no tema escuro com o painel de aparência" />
+
+</div>
+
+---
+
+## O que é
+
+Ligno abre um arquivo `.epub` e o transforma em uma experiência de leitura
+comparável à do Kindle ou do Apple Books — paginação por colunas, tipografia
+ajustável, destaques, notas de rodapé em popup, busca no livro — **usando só
+APIs do navegador**. Nenhum byte do seu livro sai do dispositivo.
+
+O mesmo código-fonte gera três produtos: um site estático, um PWA instalável e
+um aplicativo desktop nativo (Tauri/Rust).
+
+| | |
+|---|---|
+| **Runtime deps** | `react` + `jszip`. O parser de EPUB, o motor de paginação, o store de estado e a camada de persistência são escritos à mão. |
+| **Backend** | Nenhum. `dist/` é estático e roda de qualquer subpasta (`base: './'`). |
+| **Persistência** | IndexedDB (blobs dos livros, capas, progresso, destaques) atrás de uma interface de provider. |
+| **Tamanho** | ~3.700 linhas de TypeScript/CSS em `src/`. |
+
+---
+
+## Destaques técnicos
+
+Estes são os problemas que fizeram o projeto valer a pena — cada um com o
+arquivo onde ele foi resolvido.
+
+### Posição de leitura imune ao layout · [`lib/epub/position.ts`](src/lib/epub/position.ts)
+
+O pior bug possível num leitor é perder o lugar. Salvar "página 42" quebra
+assim que o usuário troca a fonte, gira o celular ou muda de paginado para
+rolagem — a página 42 passa a ser outro texto.
+
+Ligno persiste um **offset de caractere** dentro da seção, o mesmo sistema de
+coordenadas usado pelas âncoras de destaque. Na restauração, o offset é
+remapeado para a geometria atual via `TreeWalker` + `Range.getClientRects()`,
+com **busca binária** sobre os retângulos para achar a página correspondente.
+A reancoragem roda também em `resize`, no reflow de tipografia e na troca
+paginado↔rolagem.
+
+### Motor de paginação imperativo · [`components/Reader/ReaderEngine.ts`](src/components/Reader/ReaderEngine.ts)
+
+Paginação por colunas CSS exige medir o DOM (`scrollWidth`), calcular o passo
+e aplicar `translateX` — um laço de leitura/escrita que o modelo declarativo do
+React atrapalha mais do que ajuda. A decisão consciente foi isolar isso numa
+classe imperativa de ~800 linhas, controlada por `ref` e que publica um
+snapshot imutável via **`useSyncExternalStore`**. O React continua dono da UI;
+o engine é dono do layout.
+
+Dois detalhes que só aparecem quando você realmente usa o leitor:
+
+- **Passo de coluna fracionário** — `clientWidth` é arredondado para inteiro e
+  acumulava ~3 px de erro por página; trocar para `getBoundingClientRect()`
+  eliminou o desalinhamento progressivo.
+- **`settleImages()`** — espera `img.decode()` de todas as imagens pendentes
+  antes de medir, com timeout de 800 ms para nunca travar numa imagem quebrada.
+
+### EPUB é conteúdo não confiável · [`lib/epub/parser.ts`](src/lib/epub/parser.ts)
+
+Um `.epub` é um ZIP com XHTML arbitrário que será injetado no DOM da aplicação.
+`loadSection` remove `script`/`iframe`/`object`/`embed`/`form`/`base`/`link`,
+todos os atributos `on*` e URLs `javascript:`, `vbscript:` e `data:text/html`;
+links externos ganham `rel="noopener noreferrer"`.
+Há uma suíte E2E dedicada que abre um **EPUB malicioso** e verifica que nada
+executa: [`test/e2e-sanitize.mjs`](test/e2e-sanitize.mjs).
+
+### Métricas que não mentem
+
+- **Progresso ponderado** pelo tamanho de texto de cada seção (prefix-sums
+  sobre `sectionSizes()`), não pela contagem de capítulos — capítulo de 2
+  páginas não vale o mesmo que um de 40.
+- **Tempo restante real**: EMA da velocidade de leitura medida do usuário
+  (chars/min entre viradas de página, filtrando saltos e ociosidade),
+  persistida entre sessões.
+- **`furthest` separado de `progress`**: o progresso exibido nunca anda para
+  trás, e só *gestos de leitura* o avançam — pular para uma nota no fim do
+  livro não marca o livro como concluído.
+
+### Offline de verdade
+
+`vite-plugin-pwa` pré-cacheia o shell e **todas as fontes self-hosted**
+(`@fontsource`, zero CDN — uma CDN quebraria a promessa de offline e vazaria
+requests). Livros, capas, progresso e destaques ficam em IndexedDB. Depois da
+primeira visita, o avião não muda nada.
+
+### Camada de storage plugável · [`lib/storage/providers.ts`](src/lib/storage/providers.ts)
+
+A UI nunca fala com IndexedDB; ela fala com o facade `library`. Adicionar
+backup no Google Drive é implementar a interface `StorageProvider`
+(`listBooks`, `saveFile`, `saveProgress`, `listHighlights`…) — nenhum
+componente muda.
+
+### Detalhes de produto
+
+Notas de rodapé em **popup** (padrão Kindle) com heurística de `epub:type` e
+tamanho; sumário que respeita `#fragment` (capítulo que começa no meio de um
+arquivo); busca no livro sem acento e com contexto; **swipe** que acompanha o
+dedo com resistência nas bordas e virada por distância ou velocidade; modais
+próprios em vez de `prompt`/`confirm` nativos (que não funcionam no Tauri);
+remoção com **Desfazer** de 5 s; dedupe de import por `dc:identifier`;
+Error Boundary com tela de recuperação.
+
+---
+
+## Arquitetura
+
+```
+index.html                  entry do Vite
+src/
+  main.tsx                  bootstrap — carrega settings antes de montar o React
+  App.tsx                   roteamento Biblioteca <-> Leitor + feature flags
+  types.ts                  domínio: BookMeta, Settings, Highlight, StorageProvider
+  lib/
+    constants.ts            THEMES, FONTS, applyTheme (design tokens em CSS vars)
+    dictionary.ts           Dicionário Aberto (TEI) com cache em IndexedDB
+    epub/
+      parser.ts             EpubBook: unzip, OPF/spine, metadados, capa, TOC, sanitize
+      position.ts           offset de caractere <-> página/scrollTop  ← núcleo
+      anchor.ts             offsets de destaque, wrap/unwrap, recolor
+      import.ts             arquivo -> metadados + blob (com dedupe)
+      pick.ts               file picker + drag-and-drop
+    storage/
+      db.ts                 wrapper de IndexedDB (v2: books, files, covers, highlights)
+      providers.ts          LocalProvider + GoogleDriveProvider (stub) + facade `library`
+  state/
+    settingsStore.ts        store observável, framework-agnostic
+    useSettings.ts          ponte para React via useSyncExternalStore
+  components/
+    Library/                Library, BookCard
+    Reader/                 Reader (React) + ReaderEngine (imperativo) + AppearancePanel
+    ui/                     Icon, toasts, loaders, promptText()
+  styles/global.css         reset, tokens de tema, regras do XHTML injetado
+src-tauri/                  shell desktop (Rust) — bundles MSI/NSIS
+```
+
+**Princípio que guia o desenho:** o React cuida do que é declarativo (listas,
+painéis, estado de UI) e sai da frente do que é medição de layout. As fronteiras
+entre os dois mundos são explícitas — `ref` para dentro, `useSyncExternalStore`
+para fora.
+
+---
 
 ## Rodando localmente
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+npm run dev          # http://localhost:5173
 ```
 
-Build de produção (estático, sem servidor):
+**Build de produção** (estático, sem servidor):
 
 ```bash
-npm run build      # gera dist/
-npm run preview    # serve o build em http://localhost:8099
+npm run build        # tsc -b + Vite + geração do service worker -> dist/
+npm run preview      # http://localhost:8099
 ```
 
-Deploy grátis: publique a pasta `dist/` em GitHub Pages, Netlify ou Vercel.
-`base: './'` no Vite mantém os caminhos relativos, então funciona em qualquer subpasta.
+**Desktop (Tauri 2):**
 
-## Destaques técnicos
-
-- **Parsing real de EPUB no cliente** (`JSZip`): unzip, leitura de OPF/spine,
-  metadados, capa e sumário (EPUB3 `nav` ou EPUB2 `ncx`), com **sanitização**
-  do HTML (EPUB é conteúdo não confiável: handlers `on*`, iframes e URLs
-  `javascript:` são removidos).
-- **PWA instalável e 100% offline** — `vite-plugin-pwa` pré-cacheia o shell e
-  todas as fontes (self-hosted via `@fontsource`, zero CDN); IndexedDB guarda
-  livros (blobs), progresso, destaques e preferências.
-- **Posição de leitura à prova de layout** — a localização é salva como offset
-  de caractere (`lib/epub/position.ts`), então mudar fonte, janela, dispositivo
-  ou o modo paginado↔rolagem devolve você ao mesmo trecho.
-- **Notas de rodapé em popup** (padrão Kindle) e links internos navegáveis;
-  sumário respeita âncoras `#fragment` (capítulos no meio de um arquivo).
-- **Métricas reais** — progresso ponderado pelo tamanho de texto de cada seção
-  e tempo restante calculado com a velocidade de leitura medida do usuário.
-- **Busca no livro** (sem acento, com contexto) com salto direto ao trecho;
-  **swipe** com acompanhamento do dedo no touch; modais próprios e remoção
-  com "Desfazer" (nada de `prompt`/`confirm` nativos — funciona no Tauri).
-- **Robustez** — dedupe de import por `dc:identifier`, capas como Blob em
-  store próprio (IndexedDB v2) e Error Boundary com tela de recuperação.
-- **Motor de leitura imperativo** (`ReaderEngine`) para paginação por colunas
-  CSS — mede o DOM (`scrollWidth`), aplica `translateX` e virada de página. É
-  controlado por um componente React via `ref`, e publica um snapshot via
-  `useSyncExternalStore`. Deixar a paginação imperativa (em vez de forçá-la ao
-  modelo declarativo) é uma decisão consciente.
-- **Camada de armazenamento com providers**: a UI fala só com o facade `library`;
-  trocar/somar backend (ex.: Google Drive) é implementar `StorageProvider`.
-- **Tipagem completa** (TypeScript estrito) e **CSS Modules** por componente,
-  com um design system de variáveis de tema.
-- **Qualidade**: ESLint (flat config, ts + react-hooks), 17 testes unitários
-  Vitest (`test/unit/` — parser e anchoring), 5 suítes E2E Playwright — fluxo
-  completo (`test/e2e.mjs`), posição entre layouts (`e2e-position`), EPUB
-  malicioso (`e2e-sanitize`), notas/âncoras/progresso (`e2e-links`),
-  swipe/busca/modais/dedupe/undo (`e2e-ux`) — e **CI no GitHub Actions**
-  rodando tudo em cada push.
-
-## Estrutura
-
-```
-index.html                 # entry do Vite
-src/
-  main.tsx                 # bootstrap (carrega settings, monta o React)
-  App.tsx                  # roteamento Biblioteca <-> Leitor + feature flags
-  types.ts                 # tipos do domínio (BookMeta, Settings, StorageProvider…)
-  lib/
-    constants.ts           # THEMES, FONTS, paletas, applyTheme
-    dictionary.ts          # lookup (Dicionário Aberto + fallback)
-    epub/
-      parser.ts            # EpubBook: unzip, OPF/spine/metadata/capa/TOC
-      import.ts            # importar arquivo -> metadados + blob
-      pick.ts              # file picker + drag-drop + feedback
-    storage/
-      db.ts                # wrapper IndexedDB
-      providers.ts         # LocalProvider + GoogleDriveProvider (stub) + `library`
-  state/
-    settingsStore.ts       # store observável (framework-agnostic)
-    useSettings.ts         # hook React (useSyncExternalStore)
-  components/
-    Library/               # Library, BookCard (+ CSS Modules)
-    Reader/                # Reader, ReaderEngine, AppearancePanel (+ CSS Modules)
-    ui/                    # Icon, ícones, feedback (toast/loader)
-  styles/global.css        # reset, tokens/temas, regras do conteúdo EPUB injetado
+```bash
+npm run desktop:dev
+npm run desktop:build    # bundles MSI/NSIS em src-tauri/target/release/bundle
 ```
 
-## Funcionalidades
+Deploy: a pasta `dist/` sobe direto em Netlify, Vercel ou GitHub Pages.
 
-- Importar `.epub` (botão ou arrastar), biblioteca com busca / ordenação /
-  coleções, capas reais ou geradas, remoção.
-- Leitor: paginado (colunas) e rolagem, virar página por borda/setas/espaço,
-  sumário real, estatísticas, progresso e localização, chrome que oculta sozinho.
-- Aparência: 4 temas, 12 fontes com preview, tamanho/peso/espaçamento, largura
-  da coluna, 1–2 páginas, alinhamento, hifenização e brilho — tudo persistido.
-- Seleção de texto: destacar, anotar, definir (dicionário).
+---
+
+## Testes e CI
+
+Três camadas, todas rodando em cada push via
+[GitHub Actions](.github/workflows/ci.yml):
+
+```bash
+npm run lint             # ESLint 10 flat config (typescript-eslint + react-hooks)
+npm run test:unit        # Vitest + jsdom — 17 testes de parser.ts e anchor.ts
+
+npm run build && npm run preview &
+npm run test:e2e         # fluxo completo: import -> leitura -> persistência
+npm run test:position    # posição preservada entre fonte/janela/paginado<->rolagem
+npm run test:sanitize    # EPUB malicioso não executa nada
+npm run test:links       # notas de rodapé, âncoras de TOC, progresso monotônico
+npm run test:ux          # swipe, busca, modais, dedupe, undo
+```
+
+Os E2E usam Playwright contra o build real de produção (não o dev server) e um
+EPUB de teste versionado no repositório. O pipeline é
+`lint → unit → build → 5 suítes E2E com Chromium`.
+
+---
 
 ## Roadmap
 
-- **Fase 2** — destaques/anotações navegáveis; dicionário + tradução reais.
-- **Fase 3** — camada premium: login, sem anúncios no premium, anúncios discretos
-  no grátis, e `GoogleDriveProvider` para backup **manual** + sync de progresso
-  (grátis com anúncios sem backup; premium R$5 com Drive).
+- **Acessibilidade** — `aria-label` nos controles de página, focus-trap nos
+  drawers, navegação de menus por teclado, `prefers-reduced-motion`.
+- **Fase 2** — tradução inline, exportar destaques em Markdown, leitura em voz
+  alta (Web Speech API), estatísticas de leitura (sequência de dias, tempo por
+  sessão).
+- **Fase 3** — `GoogleDriveProvider` para backup manual e sincronização de
+  progresso entre dispositivos.
 
-## Testes
+---
 
-```bash
-npm run lint            # ESLint
-npm run test:unit       # Vitest (parser + anchor)
+<div align="center">
 
-npm run build
-npm run preview &       # http://localhost:8099
-npm run test:e2e        # fluxo completo
-npm run test:position   # posição por offset entre layouts
-npm run test:sanitize   # EPUB malicioso
-npm run test:links      # notas de rodapé / âncoras / progresso
-npm run test:ux         # swipe / busca / modais / dedupe / undo
-```
+Feito por **[Roland Bittencourt](https://github.com/LandsBitt)** ·
+[lignoreader.netlify.app](https://lignoreader.netlify.app/)
 
-O CI (`.github/workflows/ci.yml`) roda exatamente essa sequência em cada push.
+</div>

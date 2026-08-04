@@ -52,7 +52,7 @@ export function Library({ onOpenBook }: Props) {
 
     if (sortKey === 'title') list.sort((a, b) => a.title.localeCompare(b.title));
     else if (sortKey === 'author') list.sort((a, b) => a.author.localeCompare(b.author));
-    else if (sortKey === 'progress') list.sort((a, b) => (b.progress || 0) - (a.progress || 0));
+    else if (sortKey === 'progress') list.sort((a, b) => Math.max(b.furthest ?? 0, b.progress ?? 0) - Math.max(a.furthest ?? 0, a.progress ?? 0));
     else list.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
     return list;
   }, [books, query, collection, sortKey]);

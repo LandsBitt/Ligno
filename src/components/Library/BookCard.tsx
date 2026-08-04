@@ -23,8 +23,14 @@ function useCoverUrl(book: BookMeta): string | null {
   return url;
 }
 
+/** Furthest point read — the library shows how far you GOT, not where the
+ *  reader happens to be parked (rereading must not shrink this). */
+function furthestOf(b: BookMeta): number {
+  return Math.max(b.furthest ?? 0, b.progress ?? 0);
+}
+
 function statusLabel(b: BookMeta): string {
-  if (b.status === 'reading') return Math.round((b.progress || 0) * 100) + '% lido';
+  if (b.status === 'reading') return Math.round(furthestOf(b) * 100) + '% lido';
   if (b.status === 'finished') return 'Concluído';
   return 'Não iniciado';
 }
@@ -56,8 +62,8 @@ export function BookCard({ book, onOpen, onRemove }: Props) {
             </div>
           </div>
         )}
-        {book.progress > 0 && (
-          <div className={s.progressBar}><div style={{ width: `${book.progress * 100}%` }} /></div>
+        {furthestOf(book) > 0 && (
+          <div className={s.progressBar}><div style={{ width: `${furthestOf(book) * 100}%` }} /></div>
         )}
         <button
           className={s.remove}
