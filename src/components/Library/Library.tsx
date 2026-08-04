@@ -16,6 +16,20 @@ const COLLECTIONS: { key: string; label: string; icon: string; status?: BookStat
   { key: 'finished', label: 'Concluídos', icon: '✓', status: 'finished' },
 ];
 
+/** Authorship credit + link back to the repo. Rendered twice: pinned to the
+ *  bottom of the sidebar on desktop, and after the grid on mobile — there the
+ *  sidebar collapses into a horizontal strip of pills with no room for it. */
+function Credit({ className }: { className: string }) {
+  return (
+    <div className={`${s.credit} ${className}`}>
+      <span>Ligno · feito por Roland Bittencourt</span>
+      <a href="https://github.com/LandsBitt/Ligno" target="_blank" rel="noopener noreferrer">
+        GitHub ↗
+      </a>
+    </div>
+  );
+}
+
 interface Props {
   onOpenBook: (id: string) => void;
 }
@@ -138,6 +152,7 @@ export function Library({ onOpenBook }: Props) {
               <span className={s.count}>{counts[c.key as keyof typeof counts]}</span>
             </button>
           ))}
+          <Credit className={s.creditNav} />
         </nav>
 
         <main className={`${s.main} ereader-scroll`}>
@@ -172,6 +187,8 @@ export function Library({ onOpenBook }: Props) {
               </div>
             </div>
           )}
+
+          <Credit className={s.creditMain} />
         </main>
       </div>
     </div>

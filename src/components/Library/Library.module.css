@@ -48,7 +48,11 @@
 
 .body { display: flex; flex: 1; align-items: stretch; min-height: 0; }
 
-.nav { width: 230px; flex-shrink: 0; padding: 28px 18px; border-right: 1px solid var(--chrome-border); overflow-y: auto; }
+/* Flex column so the credit can be pushed to the bottom with margin-top:auto */
+.nav {
+  width: 230px; flex-shrink: 0; padding: 28px 18px; border-right: 1px solid var(--chrome-border);
+  overflow-y: auto; display: flex; flex-direction: column;
+}
 .navLabel { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--chrome-fg-soft); padding: 0 12px 12px; }
 .navBtn {
   display: flex; align-items: center; justify-content: space-between; width: 100%;
@@ -60,6 +64,19 @@
 .navBtn .left { display: flex; align-items: center; gap: 11px; }
 .navBtn .count { font-size: 11px; color: var(--chrome-fg-soft); font-variant-numeric: tabular-nums; opacity: .55; }
 .navBtn.active .count { opacity: .9; }
+
+.credit {
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 0 12px; font-size: 11.5px; line-height: 1.5; color: var(--chrome-fg-soft);
+}
+.credit a { color: inherit; text-decoration: none; opacity: .8; width: fit-content; }
+.credit a:hover { color: var(--chrome-fg); opacity: 1; text-decoration: underline; }
+.credit a:focus-visible { outline: 2px solid var(--chrome-fg-soft); outline-offset: 3px; border-radius: 3px; }
+
+/* Desktop: pinned to the bottom of the sidebar. Mobile: the copy inside .main
+   takes over, since the sidebar becomes a horizontal pill strip. */
+.creditNav { margin-top: auto; padding-top: 28px; }
+.creditMain { display: none; }
 
 .main { flex: 1; padding: 32px 40px 60px; overflow-y: auto; }
 .mainHead { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 26px; }
@@ -143,7 +160,7 @@
 
   .body { flex-direction: column; min-height: 0; }
   .nav {
-    width: 100%; flex-shrink: 0; display: flex; gap: 8px; overflow-x: auto;
+    width: 100%; flex-shrink: 0; display: flex; flex-direction: row; gap: 8px; overflow-x: auto;
     padding: 10px 16px; border-right: none; border-bottom: 1px solid var(--chrome-border);
     -webkit-overflow-scrolling: touch; scrollbar-width: none;
   }
@@ -163,6 +180,13 @@
 
   .empty { padding: 48px 18px; }
   .empty h2 { font-size: 18px; }
+
+  .creditNav { display: none; }
+  .creditMain {
+    display: flex; flex-direction: row; align-items: center; gap: 8px;
+    justify-content: center; flex-wrap: wrap;
+    margin-top: 40px; padding: 20px 0 0; border-top: 1px solid var(--chrome-border);
+  }
 }
 
 /* Small phones — two compact columns */
