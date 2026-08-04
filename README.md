@@ -19,6 +19,7 @@ sem conta — a biblioteca vive no seu dispositivo e funciona offline.
 ![PWA offline](https://img.shields.io/badge/PWA-offline-B67E3C)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)
 ![runtime deps](https://img.shields.io/badge/runtime-react%20%2B%20jszip-success)
+[![licença PolyForm NC](https://img.shields.io/badge/licen%C3%A7a-PolyForm%20NC%201.0.0-informational)](LICENSE)
 
 <img src="docs/screenshot-library.png" width="49%" alt="Biblioteca" />
 <img src="docs/screenshot-reader-dark.png" width="49%" alt="Leitor no tema escuro com o painel de aparência" />
@@ -223,6 +224,19 @@ EPUB de teste versionado no repositório. O pipeline é
   sessão).
 - **Fase 3** — `GoogleDriveProvider` para backup manual e sincronização de
   progresso entre dispositivos.
+
+---
+
+## Licença
+
+[PolyForm Noncommercial 1.0.0](LICENSE) — o código é público e pode ser lido,
+estudado, modificado e executado livremente para **fins não comerciais**: uso
+pessoal, estudo, pesquisa, projetos de hobby, instituições de ensino e
+organizações sem fins lucrativos.
+
+**Uso comercial não é permitido** sem autorização por escrito. Se você quer usar
+o Ligno (ou parte dele) em um produto comercial, [abra uma
+issue](https://github.com/LandsBitt/Ligno/issues) ou entre em contato.
 
 ---
 
