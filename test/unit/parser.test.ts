@@ -138,3 +138,50 @@ describe('EpubBook text services', () => {
     expect(sizes.every((n) => n > 0)).toBe(true);
   });
 });
+
+/** Some tools write literal "%" in hrefs instead of escaping it as %25. */
+async function buildEpubWithRawPercent(): Promise<Blob> {
+  const zip = new JSZip();
+  zip.file('META-INF/container.xml', `<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`);
+  zip.file('OEBPS/content.opf', `<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Percentuais</dc:title></metadata>
+  <manifest>
+    <item id="s1" href="100%.xhtml" media-type="application/xhtml+xml"/>
+    <item id="s2" href="cap%C3%ADtulo%202.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine><itemref idref="s1"/><itemref idref="s2"/></spine>
+</package>`);
+  zip.file('OEBPS/100%.xhtml', `<?xml version="1.0"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>1</title></head><body>
+  <p>Cem por cento.</p><img src="50%.png" alt="fig"/><a href="100%.xhtml#topo">topo</a>
+</body></html>`);
+  zip.file('OEBPS/capítulo 2.xhtml', `<?xml version="1.0"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>2</title></head><body><p>Dois.</p></body></html>`);
+  zip.file('OEBPS/50%.png', new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]));
+  const buf = await zip.generateAsync({ type: 'uint8array' });
+  return new Blob([buf as BlobPart], { type: 'application/epub+zip' });
+}
+
+describe('EpubBook with malformed percent-encoding in hrefs', () => {
+  it('opens the book and still decodes valid hrefs', async () => {
+    const b = await EpubBook.open(await buildEpubWithRawPercent());
+    expect(b.spineIndexOf('OEBPS/100%.xhtml')).toBe(0);
+    expect(b.spineIndexOf('OEBPS/capítulo 2.xhtml')).toBe(1);
+    expect((await b.loadSection(1)).html).toContain('Dois.');
+    b.close();
+  });
+
+  it('renders a section whose image and link contain a raw "%"', async () => {
+    const b = await EpubBook.open(await buildEpubWithRawPercent());
+    const div = document.createElement('div');
+    div.innerHTML = (await b.loadSection(0)).html;
+    expect(div.textContent).toContain('Cem por cento.');
+    expect(div.querySelector('img')!.getAttribute('src')).toMatch(/^blob:/);
+    expect(div.querySelector('a')!.getAttribute('data-internal')).toBe('OEBPS/100%.xhtml#topo');
+    b.close();
+  });
+});

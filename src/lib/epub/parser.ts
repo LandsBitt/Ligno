@@ -34,10 +34,16 @@ function normalize(p: string): string {
   }
   return out.join('/');
 }
+/** Percent-decode an href, keeping it as is when malformed: a literal "%"
+ *  ("100%.xhtml") makes decodeURIComponent throw, and one bad href must not
+ *  prevent the whole book from opening. */
+function decodeHref(s: string): string {
+  try { return decodeURIComponent(s); } catch { return s; }
+}
 function resolvePath(base: string, rel: string): string {
   if (/^[a-z]+:\/\//i.test(rel) || rel.startsWith('data:')) return rel;
   const baseDir = dirname(base);
-  const raw = decodeURIComponent(rel.split('#')[0]);
+  const raw = decodeHref(rel.split('#')[0]);
   return normalize(baseDir ? baseDir + '/' + raw : raw);
 }
 
