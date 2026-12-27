@@ -152,8 +152,9 @@ async function buildEpubWithRawPercent(): Promise<Blob> {
   <manifest>
     <item id="s1" href="100%.xhtml" media-type="application/xhtml+xml"/>
     <item id="s2" href="cap%C3%ADtulo%202.xhtml" media-type="application/xhtml+xml"/>
+    <item id="s3" href="cap%C3%ADtulo%20100%.xhtml" media-type="application/xhtml+xml"/>
   </manifest>
-  <spine><itemref idref="s1"/><itemref idref="s2"/></spine>
+  <spine><itemref idref="s1"/><itemref idref="s2"/><itemref idref="s3"/></spine>
 </package>`);
   zip.file('OEBPS/100%.xhtml', `<?xml version="1.0"?>
 <html xmlns="http://www.w3.org/1999/xhtml"><head><title>1</title></head><body>
@@ -161,6 +162,8 @@ async function buildEpubWithRawPercent(): Promise<Blob> {
 </body></html>`);
   zip.file('OEBPS/capítulo 2.xhtml', `<?xml version="1.0"?>
 <html xmlns="http://www.w3.org/1999/xhtml"><head><title>2</title></head><body><p>Dois.</p></body></html>`);
+  zip.file('OEBPS/capítulo 100%.xhtml', `<?xml version="1.0"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>3</title></head><body><p>Misto.</p></body></html>`);
   zip.file('OEBPS/50%.png', new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]));
   const buf = await zip.generateAsync({ type: 'uint8array' });
   return new Blob([buf as BlobPart], { type: 'application/epub+zip' });
@@ -172,6 +175,13 @@ describe('EpubBook with malformed percent-encoding in hrefs', () => {
     expect(b.spineIndexOf('OEBPS/100%.xhtml')).toBe(0);
     expect(b.spineIndexOf('OEBPS/capítulo 2.xhtml')).toBe(1);
     expect((await b.loadSection(1)).html).toContain('Dois.');
+    b.close();
+  });
+
+  it('decodes valid escapes in an href that also has a raw "%"', async () => {
+    const b = await EpubBook.open(await buildEpubWithRawPercent());
+    expect(b.spineIndexOf('OEBPS/capítulo 100%.xhtml')).toBe(2);
+    expect((await b.loadSection(2)).html).toContain('Misto.');
     b.close();
   });
 
