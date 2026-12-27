@@ -34,10 +34,17 @@ function normalize(p: string): string {
   }
   return out.join('/');
 }
+/** Percent-decode an href, treating a "%" that doesn't start an escape as
+ *  literal ("cap%C3%ADtulo%20100%.xhtml"): decodeURIComponent throws on it, and
+ *  one bad href must not prevent the whole book from opening. Escapes that
+ *  aren't valid UTF-8 can't be decoded, so those hrefs are kept as is. */
+function decodeHref(s: string): string {
+  try { return decodeURIComponent(s.replace(/%(?![0-9a-f]{2})/gi, '%25')); } catch { return s; }
+}
 function resolvePath(base: string, rel: string): string {
   if (/^[a-z]+:\/\//i.test(rel) || rel.startsWith('data:')) return rel;
   const baseDir = dirname(base);
-  const raw = decodeURIComponent(rel.split('#')[0]);
+  const raw = decodeHref(rel.split('#')[0]);
   return normalize(baseDir ? baseDir + '/' + raw : raw);
 }
 
