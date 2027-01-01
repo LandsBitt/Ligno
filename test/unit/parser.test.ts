@@ -195,3 +195,67 @@ describe('EpubBook with malformed percent-encoding in hrefs', () => {
     b.close();
   });
 });
+
+/** Real-world EPUBs often ship content that isn't well-formed XML. */
+async function buildMalformedEpub(body: string): Promise<Blob> {
+  const zip = new JSZip();
+  zip.file('META-INF/container.xml', `<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`);
+  zip.file('content.opf', `<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Malformado</dc:title></metadata>
+  <manifest><item id="s1" href="s1.xhtml" media-type="application/xhtml+xml"/></manifest>
+  <spine><itemref idref="s1"/></spine>
+</package>`);
+  zip.file('s1.xhtml', `<?xml version="1.0"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title/></head><body>${body}</body></html>`);
+  const buf = await zip.generateAsync({ type: 'uint8array' });
+  return new Blob([buf as BlobPart], { type: 'application/epub+zip' });
+}
+
+describe('EpubBook with content that is not well-formed XML', () => {
+  const render = async (body: string) => {
+    const b = await EpubBook.open(await buildMalformedEpub(body));
+    const div = document.createElement('div');
+    div.innerHTML = (await b.loadSection(0)).html;
+    return { b, div };
+  };
+
+  it.each([
+    ['HTML entity', '<p>Início.</p><p>a&nbsp;b</p><p>Fim.</p>'],
+    ['unclosed <br>', '<p>Início.<br>a</p><p>Fim.</p>'],
+    ['undeclared epub: prefix', '<p epub:type="x">Início.</p><p>Fim.</p>'],
+    ['Word markup and bad comment', '<p>Início.<o:p>&nbsp;</o:p></p><!-- a -- b --><p>Fim.</p>'],
+  ])('keeps the whole chapter: %s', async (_name, body) => {
+    const { b, div } = await render(body);
+    expect(div.textContent).toContain('Início.');
+    expect(div.textContent).toContain('Fim.');
+    expect(await b.sectionText(0)).toBe(div.textContent);   // offsets stay valid
+    b.close();
+  });
+
+  it('keeps epub:type, used to recognize footnotes', async () => {
+    const { b, div } = await render('<p><a epub:type="noteref" href="#n">1</a>&nbsp;x</p>');
+    expect(div.querySelector('a')!.getAttribute('epub:type')).toBe('noteref');
+    b.close();
+  });
+
+  it('does not let a self-closed anchor swallow the text after it', async () => {
+    const { b, div } = await render('<p><a id="n1"/>Um&nbsp;dois</p><p id="nota">Nota.</p>');
+    expect(div.querySelector('#n1')!.textContent).toBe('');
+    expect(await b.fragmentText('s1.xhtml', 'nota')).toBe('Nota.');
+    b.close();
+  });
+
+  it('still sanitizes, including markup hidden in an attribute', async () => {
+    const { b, div } = await render(`&nbsp;<p onclick="x()">a</p><script>x()</script>
+      <a href="javascript:x()">b</a><noscript><p title="</noscript><img src=x onerror=x()>">c</p></noscript>`);
+    expect(div.querySelector('script, [onclick], [onerror], a[href]')).toBeNull();
+    // "<" must leave escaped: with scripting on, <noscript> is re-read as raw text.
+    expect((await b.loadSection(0)).html).not.toContain('</noscript><img');
+    b.close();
+  });
+});
