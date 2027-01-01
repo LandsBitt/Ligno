@@ -58,6 +58,55 @@ function mimeFor(path: string, fallback = 'application/octet-stream'): string {
   return MIME[ext] || fallback;
 }
 
+const VOID_TAGS = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/i;
+
+/** Drop or rename what the HTML parser accepts but XML can't serialize (its
+ *  innerHTML may throw): comments, odd names and undeclared prefixes. */
+function toXmlSafe(body: HTMLElement): void {
+  const comments: Node[] = [];
+  const walker = document.createTreeWalker(body, NodeFilter.SHOW_COMMENT);
+  while (walker.nextNode()) comments.push(walker.currentNode);
+  comments.forEach((c) => c.parentNode?.removeChild(c));
+
+  const name = /^[a-z_][\w.-]*$/i;
+  const prefixed = /^(?!xml(?:ns)?:)[a-z_][\w.-]*:[a-z_][\w.-]*$/i;
+  for (const el of [body, ...Array.from(body.querySelectorAll('*'))]) {
+    for (const attr of Array.from(el.attributes)) {
+      if (attr.namespaceURI || (name.test(attr.name) && attr.name !== 'xmlns')) continue;
+      el.removeAttribute(attr.name);
+      // Keep e.g. epub:type — the reader uses it to recognize footnotes.
+      if (prefixed.test(attr.name)) {
+        const prefix = attr.name.split(':')[0];
+        el.setAttributeNS('http://www.w3.org/2000/xmlns/', `xmlns:${prefix}`, `urn:ligno:${prefix}`);
+        el.setAttributeNS(`urn:ligno:${prefix}`, attr.name, attr.value);
+      }
+    }
+    if (!name.test(el.localName)) el.replaceWith(...Array.from(el.childNodes)); // <o:p>…
+  }
+}
+
+/** Parse a content document. The XML parser stops at the first error (a
+ *  "&nbsp;" without a DTD, a "<br>" left open…) and everything after it would
+ *  silently vanish from the chapter, so malformed files are re-read with the
+ *  forgiving HTML parser. The result is always an XML document: its innerHTML
+ *  escapes "<" inside attributes, which the sanitizer in loadSection relies on. */
+function parseContent(raw: string): Document {
+  const doc = new DOMParser().parseFromString(raw, 'application/xhtml+xml');
+  if (!doc.querySelector('parsererror')) return doc;
+
+  // HTML ignores "/>" on non-void tags: "<title/>" would swallow the whole page.
+  const expanded = raw.replace(
+    /<([a-z][\w:.-]*)(?=[\s/>])((?:"[^"]*"|'[^']*'|[^"'<>])*)>/gi,
+    (tag, name: string, attrs: string) => (attrs.endsWith('/') && !VOID_TAGS.test(name)
+      ? `<${name}${attrs.slice(0, -1)}></${name}>` : tag),
+  );
+  const html = new DOMParser().parseFromString(expanded, 'text/html');
+  toXmlSafe(html.body);
+  const out = document.implementation.createDocument('http://www.w3.org/1999/xhtml', 'html', null);
+  out.documentElement.appendChild(out.adoptNode(html.body));
+  return out;
+}
+
 export class EpubBook {
   zip: JSZip;
   private _urls: string[] = [];
@@ -214,7 +263,7 @@ export class EpubBook {
     const raw = await this._text(item.path);
     if (raw === null) return { html: '', sectionIndex: index };
 
-    const doc = new DOMParser().parseFromString(raw, 'application/xhtml+xml');
+    const doc = parseContent(raw);
     const body = doc.querySelector('body') || doc.documentElement;
 
     // Security: EPUB content is untrusted. <script> injected via innerHTML
@@ -285,7 +334,7 @@ export class EpubBook {
   async fragmentText(path: string, id: string): Promise<string | null> {
     const raw = await this._text(normalize(path));
     if (!raw) return null;
-    const doc = new DOMParser().parseFromString(raw, 'application/xhtml+xml');
+    const doc = parseContent(raw);
     const el = doc.querySelector(`[id="${CSS.escape(id)}"]`);
     if (!el) return null;
     return (el.textContent || '').replace(/\s+/g, ' ').trim();
@@ -303,7 +352,7 @@ export class EpubBook {
     const raw = item ? await this._text(item.path) : null;
     let text = '';
     if (raw) {
-      const doc = new DOMParser().parseFromString(raw, 'application/xhtml+xml');
+      const doc = parseContent(raw);
       const body = doc.querySelector('body') || doc.documentElement;
       body.querySelectorAll('script, iframe, object, embed, form, base, meta, style, link').forEach((n) => n.remove());
       text = body.textContent || '';

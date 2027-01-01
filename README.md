@@ -199,7 +199,7 @@ Três camadas, todas rodando em cada push via
 
 ```bash
 npm run lint             # ESLint 10 flat config (typescript-eslint + react-hooks)
-npm run test:unit        # Vitest + jsdom — 17 testes de parser.ts e anchor.ts
+npm run test:unit        # Vitest + jsdom — 27 testes de parser.ts e anchor.ts
 
 npm run build && npm run preview &
 npm run test:e2e         # fluxo completo: import -> leitura -> persistência
